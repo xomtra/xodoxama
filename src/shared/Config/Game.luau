@@ -1,0 +1,14 @@
+--!strict
+return {
+	SLOTS_PER_BASE = 8,
+	STARTING_COINS = 100,
+	-- Arena
+	TEAM_SIZE = { duel = 1, squad = 3 } :: { [string]: number },
+	BATTLE_TICK_SECONDS = 0.5,
+	BATTLE_MAX_TICKS = 120, -- 60 s, then the team with more remaining health wins
+	ROAR_COOLDOWN_TICKS = 10, -- player ability: next team attack deals double damage
+	WIN_COINS = 150,
+	LOSS_COINS = 40,
+	-- Anti-farming: rewards for the same pair of players at most this often
+	SAME_OPPONENT_REWARD_COOLDOWN_SECONDS = 600,
+}

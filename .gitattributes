@@ -1,0 +1,9 @@
+# Source art: Git LFS with locking (only one person edits a file at a time)
+*.fbx filter=lfs diff=lfs merge=lfs -text lockable
+*.blend filter=lfs diff=lfs merge=lfs -text lockable
+*.psd filter=lfs diff=lfs merge=lfs -text lockable
+*.png filter=lfs diff=lfs merge=lfs -text lockable
+*.wav filter=lfs diff=lfs merge=lfs -text lockable
+*.ogg filter=lfs diff=lfs merge=lfs -text lockable
+# Binary Roblox models: readable diff/merge via rbx-merge (run `rbx-merge install --write-gitattributes`)
+*.rbxm binary

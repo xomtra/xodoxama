@@ -1,0 +1,27 @@
+local T = require("./TestKit")
+local Rewards = require("../src/shared/Logic/Rewards")
+local Config = require("../src/shared/Config/Game")
+
+T.describe("Rewards", function()
+	T.it("pair key does not depend on order", function()
+		T.expect(Rewards.pairKey(5, 9)).toBe(Rewards.pairKey(9, 5))
+	end)
+	T.it("winner and loser both get coins from the game", function()
+		local w, l = Rewards.forResult(nil, 1000, false, Config)
+		T.expect(w).toBe(Config.WIN_COINS)
+		T.expect(l).toBe(Config.LOSS_COINS)
+	end)
+	T.it("no rewards for a draw", function()
+		local w, l = Rewards.forResult(nil, 1000, true, Config)
+		T.expect(w + l).toBe(0)
+	end)
+	T.it("no rewards for the same pair within the cooldown", function()
+		local w, l =
+			Rewards.forResult(1000, 1000 + Config.SAME_OPPONENT_REWARD_COOLDOWN_SECONDS - 1, false, Config)
+		T.expect(w + l).toBe(0)
+		local w2 = Rewards.forResult(1000, 1000 + Config.SAME_OPPONENT_REWARD_COOLDOWN_SECONDS, false, Config)
+		T.expect(w2).toBe(Config.WIN_COINS)
+	end)
+end)
+
+return nil
