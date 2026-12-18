@@ -25,8 +25,12 @@ local function numbers(text: string): { number }
 end
 
 local function buildMesh(data: MeshTypes.MeshData): MeshPart?
-	local editable = AssetService:CreateEditableMesh()
-	if not editable then
+	-- Throws (not just returns nil) when "Allow Mesh / Image APIs" is off, so guard it too.
+	local created, editable = pcall(function()
+		return AssetService:CreateEditableMesh()
+	end)
+	if not created or not editable then
+		warn("Creature mesh unavailable (is Allow Mesh / Image APIs on?), showing a simple shape:", editable)
 		return nil
 	end
 	local ok, result = pcall(function(): MeshPart
@@ -43,12 +47,15 @@ local function buildMesh(data: MeshTypes.MeshData): MeshPart?
 		end
 		for i = 1, #t, 3 do
 			local a, b, c = t[i] + 1, t[i + 1] + 1, t[i + 2] + 1
-			local face = editable:AddTriangle(ids[a], ids[b], ids[c])
-			editable:SetFaceColors(face, {
-				colorIds[colorIndex[a]],
-				colorIds[colorIndex[b]],
-				colorIds[colorIndex[c]],
-			})
+			-- A degenerate triangle left over from decimation must not cost the whole body.
+			pcall(function()
+				local face = editable:AddTriangle(ids[a], ids[b], ids[c])
+				editable:SetFaceColors(face, {
+					colorIds[colorIndex[a]],
+					colorIds[colorIndex[b]],
+					colorIds[colorIndex[c]],
+				})
+			end)
 		end
 		local part = AssetService:CreateMeshPartAsync(Content.fromObject(editable))
 		part.Size = data.size
@@ -148,16 +155,23 @@ local function attach(model: Model)
 	end)
 end
 
+local function safeAttach(model: Model)
+	local ok, err = pcall(attach, model)
+	if not ok then
+		warn("Creature", model.Name, "could not be shown:", err)
+	end
+end
+
 function Creatures.start()
 	local folder = Workspace:WaitForChild("Creatures")
 	for _, child in folder:GetChildren() do
 		if child:IsA("Model") then
-			task.spawn(attach, child)
+			task.spawn(safeAttach, child)
 		end
 	end
 	folder.ChildAdded:Connect(function(child)
 		if child:IsA("Model") then
-			task.spawn(attach, child)
+			task.spawn(safeAttach, child)
 		end
 	end)
 end

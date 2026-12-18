@@ -16,6 +16,7 @@ local Text = require(Shared.Text)
 local MonsterModels = require(Shared.Visuals.MonsterModels)
 local UiKit = require(script.Parent.UiKit)
 local Creatures = require(script.Parent.Creatures)
+task.spawn(Creatures.start) -- first, so nothing below can hold it up
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -641,5 +642,3 @@ remote("Bitten").OnClientEvent:Connect(function(direction: Vector3)
 		end
 	end)
 end)
-
-Creatures.start()
