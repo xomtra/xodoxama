@@ -13,3 +13,9 @@
 ### Notes for release
 - The creatures are meant to be spooky but stay stylised (Moderate 9+): no jumpscares, no gore.
   Review them against the Content Ratings Questionnaire before the first public release.
+
+### Added (later the same day)
+- Hejkal eats players: he walks up to a player nearby (slower than a running player), opens his
+  mouth wide, a toilet flushes (Pro Sound Effects, licensed on Roblox) and the player pops back at
+  their base. Nothing is lost. 12 s cooldown per player, never in bases or arena pits.
+- While we test, a creature that falls back to a blob shows the reason in red under it.

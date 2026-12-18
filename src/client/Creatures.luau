@@ -5,8 +5,10 @@
 -- Needs "Allow Mesh / Image APIs" on in Game Settings > Security; without it (or on a device
 -- out of mesh memory) a simple dark blob with the glowing parts is shown instead.
 local AssetService = game:GetService("AssetService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,6 +18,14 @@ local Meshes = require(Shared.Visuals.Creatures.Meshes)
 
 local Creatures = {}
 
+-- Toilet flush by Pro Sound Effects, licensed for use on Roblox (Creator Store asset 9126104501).
+local FLUSH_SOUND = "rbxassetid://9126104501"
+local FLUSH_SECONDS = 3.5
+local MOUTH_OPEN_SECONDS = 2
+
+type Mouth = { part: BasePart, eater: CreatureConfig.Eater, flush: Sound }
+local mouths: { [Model]: Mouth } = {}
+
 local function numbers(text: string): { number }
 	local out = {}
 	for token in string.gmatch(text, "%S+") do
@@ -24,13 +34,17 @@ local function numbers(text: string): { number }
 	return out
 end
 
+-- Why the last mesh fell back to a blob; shown under the blob while we test (prototype only).
+local lastFailure = ""
+
 local function buildMesh(data: MeshTypes.MeshData): MeshPart?
 	-- Throws (not just returns nil) when "Allow Mesh / Image APIs" is off, so guard it too.
 	local created, editable = pcall(function()
 		return AssetService:CreateEditableMesh()
 	end)
 	if not created or not editable then
-		warn("Creature mesh unavailable (is Allow Mesh / Image APIs on?), showing a simple shape:", editable)
+		lastFailure = if created then "no mesh memory left" else tostring(editable)
+		warn("Creature mesh unavailable, showing a simple shape:", lastFailure)
 		return nil
 	end
 	local ok, result = pcall(function(): MeshPart
@@ -62,7 +76,8 @@ local function buildMesh(data: MeshTypes.MeshData): MeshPart?
 		return part
 	end)
 	if not ok then
-		warn("Creature mesh failed, showing a simple shape instead:", result)
+		lastFailure = tostring(result)
+		warn("Creature mesh failed, showing a simple shape instead:", lastFailure)
 		editable:Destroy()
 		return nil
 	end
@@ -115,7 +130,22 @@ local function attach(model: Model)
 	if not data then
 		return
 	end
-	local body: BasePart = buildMesh(data) or blob(data)
+	local mesh = buildMesh(data)
+	local body: BasePart = mesh or blob(data)
+	if not mesh then
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(320, 40)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, -1, 0)
+		gui.MaxDistance = 60
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.TextScaled = true
+		text.TextColor3 = Color3.fromRGB(255, 90, 90)
+		text.Text = "Creature: " .. string.sub(lastFailure, 1, 120)
+		text.Parent = gui
+		gui.Parent = body
+	end
 	body.Name = "Body"
 	body.Color = if body:IsA("MeshPart") then Color3.new(1, 1, 1) else body.Color
 	body.Material = Enum.Material.SmoothPlastic
@@ -132,6 +162,26 @@ local function attach(model: Model)
 		light.Brightness = 0.6
 		light.Parent = g
 	end
+	local eater = creature.eater
+	if eater then
+		local mouth = Instance.new("Part")
+		mouth.Name = "Mouth"
+		mouth.Size = eater.mouthClosed
+		mouth.Color = Color3.new(0, 0, 0)
+		mouth.Material = Enum.Material.SmoothPlastic
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType = Enum.MeshType.Sphere
+		shape.Parent = mouth
+		settle(mouth)
+		mouth.CastShadow = false
+		table.insert(parts, { part = mouth, offset = CFrame.new(eater.mouthOffset) })
+		local flush = Instance.new("Sound")
+		flush.SoundId = FLUSH_SOUND
+		flush.Volume = 1
+		flush.RollOffMaxDistance = 90
+		flush.Parent = mouth
+		mouths[model] = { part = mouth, eater = eater, flush = flush }
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LocalLook"
 	for _, p in parts do
@@ -146,6 +196,7 @@ local function attach(model: Model)
 				connection:Disconnect()
 			end
 			folder:Destroy()
+			mouths[model] = nil
 			return
 		end
 		local cf = root.CFrame
@@ -162,7 +213,44 @@ local function safeAttach(model: Model)
 	end
 end
 
+-- Mouth opens wide, the toilet flushes, the mouth closes again. The eaten player gets a short
+-- shrink-into-the-mouth effect on their own screen; the server then sends them home.
+local function onGulp(model: Model, victim: Player)
+	local mouth = typeof(model) == "Instance" and mouths[model]
+	if not mouth then
+		return
+	end
+	local open = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(mouth.part, open, { Size = mouth.eater.mouthOpen }):Play()
+	mouth.flush.TimePosition = 0
+	mouth.flush:Play()
+	task.delay(FLUSH_SECONDS, function()
+		mouth.flush:Stop()
+	end)
+	task.delay(MOUTH_OPEN_SECONDS, function()
+		TweenService:Create(mouth.part, TweenInfo.new(0.4), { Size = mouth.eater.mouthClosed }):Play()
+	end)
+	if victim == Players.LocalPlayer then
+		local character = victim.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			-- Get sucked toward the mouth; the server's teleport home ends it.
+			root.Anchored = true
+			local into = CFrame.new(mouth.part.Position) * root.CFrame.Rotation
+			TweenService:Create(root, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				CFrame = into,
+			}):Play()
+			task.delay(0.85, function()
+				root.Anchored = false
+			end)
+		end
+	end
+end
+
 function Creatures.start()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local gulp = remotes:WaitForChild("Gulp") :: RemoteEvent
+	gulp.OnClientEvent:Connect(onGulp)
 	local folder = Workspace:WaitForChild("Creatures")
 	for _, child in folder:GetChildren() do
 		if child:IsA("Model") then
