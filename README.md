@@ -27,8 +27,18 @@ Roblox Studio.
 | `tests` | not synced | pure-logic tests, run with `lune run scripts/test` |
 | `assets/source` | not synced | source art in Git LFS (see `docs/art.md`) |
 
-The map (Workspace.Bases with `Anchor` and `Slot1`..`Slot8` parts, Workspace.Arena with parts tagged
-`Breakable`) is built in Studio for now.
+The map (Workspace.Bases with `Anchor` and `Slot1`..`Slot8` parts, Workspace.Arena with pits that have
+`PadA`/`PadB` and props tagged `Breakable`) is built from plain parts by `src/server/Services/World.luau`
+when the place has none, so an empty Baseplate place is enough. A map built in Studio later wins.
+
+## Playing a local test in Studio
+
+1. `rojo serve` (the Mac setup uses port 34872: `rojo serve --port 34872`), open a new **Baseplate**
+   place in Studio and click **Connect** in the Rojo plugin.
+2. **Play** (F5) for one player: buy an egg, wait for it to hatch, open **Aréna** and try **Trénink**.
+3. For duels: **Test > Clients and Servers**, 2 players. Both pick a monster and click **Souboj 1v1**.
+4. Without *Game Settings > Security > Enable Studio Access to API Services* each test starts with a
+   fresh profile that is not saved. That is fine for a test with kids.
 
 ## Checks (same as CI)
 

@@ -33,9 +33,26 @@ T.describe("Hatch", function()
 	end)
 
 	T.it("lowest roll picks the first id in sorted order, highest roll the last", function()
-		local egg = Eggs.mud -- sorted: cragtoe, mossjaw, pebblo, sparkfin
-		T.expect(Hatch.pick(egg, fixed(0))).toBe("cragtoe")
+		local egg = Eggs.mud -- sorted: embertail, pebblo, sparkfin
+		T.expect(Hatch.pick(egg, fixed(0))).toBe("embertail")
 		T.expect(Hatch.pick(egg, fixed(0.999999))).toBe("sparkfin")
+	end)
+
+	T.it("the better egg costs more and gives rare monsters more often", function()
+		T.expect(Eggs.stone.price > Eggs.mud.price).toBe(true)
+		T.expect(Hatch.odds(Eggs.stone).embertail > Hatch.odds(Eggs.mud).embertail).toBe(true)
+	end)
+
+	T.it("every monster can hatch from some egg", function()
+		for id in Monsters do
+			local found = false
+			for _, egg in Eggs do
+				if egg.weights[id] then
+					found = true
+				end
+			end
+			T.expect(found).toBe(true)
+		end
 	end)
 
 	T.it("observed frequencies match the weights", function()
