@@ -1,0 +1,9 @@
+/build/
+*.rbxl
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+/Packages/
+/ServerPackages/
+roblox.d.luau
+.env
