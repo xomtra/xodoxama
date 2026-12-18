@@ -2,7 +2,9 @@
 -- Server side of the roaming creatures (Config/Creatures). The server only moves an invisible,
 -- anchored "Root" box per creature; every client builds the smooth mesh itself and glues it to the
 -- root (client/Creatures.luau), because meshes made at runtime don't replicate. They avoid bases
--- and arena pits and only wander for now.
+-- and arena pits. An "eater" (Hejkal) walks up to a nearby player, opens its mouth, a toilet
+-- flushes and the player pops back at their base. Cartoon only: nothing is lost (Moderate 9+).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -10,25 +12,71 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
+local Net = require(script.Parent.Parent.Net)
 local World = require(script.Parent.World)
 local Roam = require(script.Parent.Roam)
+local Bases = require(script.Parent.Bases)
 
 local Wanderers = {}
 
 local WANDER_RADIUS = 150
 local PAUSE_MIN, PAUSE_MAX = 1, 5
+local GULP_SECONDS = 2.2 -- creature stands still with its mouth open
+local SEND_HOME_AFTER = 1 -- seconds into the gulp
+
+local gulp = Net.event("Gulp") -- server -> client only: (creature model, eaten player)
 
 type Walker = {
+	model: Model,
 	root: BasePart,
 	halfHeight: number,
 	speed: number,
 	sway: number,
+	eater: CreatureConfig.Eater?,
 	position: Vector3,
 	facing: Vector3,
 	target: Vector3,
 	pausedUntil: number,
 	gait: number,
+	prey: Player?,
+	lastGulp: { [Player]: number },
 }
+
+local function sendHome(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local home = Bases.spawnCFrame(player)
+	if home then
+		character:PivotTo(home)
+	else
+		character:PivotTo(CFrame.new(0, 10, 0))
+	end
+end
+
+-- Closest player in sight who is outside safe zones and not just eaten.
+local function findPrey(w: Walker, zones: { Roam.Zone }, now: number): Player?
+	local eater = w.eater
+	if not eater then
+		return nil
+	end
+	local best, bestDistance = nil, eater.sightRange
+	for _, p in Players:GetPlayers() do
+		local r = Roam.rootOf(p)
+		if
+			r
+			and not Roam.inZone(zones, r.Position)
+			and now - (w.lastGulp[p] or -math.huge) > eater.cooldownSeconds
+		then
+			local d = (Roam.flat(r.Position) - Roam.flat(w.position)).Magnitude
+			if d < bestDistance then
+				best, bestDistance = p, d
+			end
+		end
+	end
+	return best
+end
 
 function Wanderers.start()
 	local rng = Random.new()
@@ -61,28 +109,75 @@ function Wanderers.start()
 		root.CFrame = CFrame.new(start)
 		model.Parent = folder
 		table.insert(walkers, {
+			model = model,
 			root = root,
 			halfHeight = data.size.Y / 2,
 			speed = creature.walkSpeed,
 			sway = creature.sway,
+			eater = creature.eater,
 			position = start,
 			facing = Vector3.new(0, 0, -1),
 			target = Roam.randomTarget(zones, rng, WANDER_RADIUS),
 			pausedUntil = 0,
 			gait = 0,
+			prey = nil,
+			lastGulp = {},
 		})
 	end
 
+	Players.PlayerRemoving:Connect(function(player)
+		for _, w in walkers do
+			w.lastGulp[player] = nil
+			if w.prey == player then
+				w.prey = nil
+			end
+		end
+	end)
+
+	local sightTimer = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
+		sightTimer += dt
+		local look = sightTimer > 0.3
+		if look then
+			sightTimer = 0
+		end
 		for _, w in walkers do
 			local speed = 0
+			local eater = w.eater
 			if now >= w.pausedUntil then
-				w.position, w.facing, speed = Roam.step(w.position, w.facing, w.target, w.speed, dt)
-				if speed == 0 then
-					-- Arrived: stand and look around for a moment, then pick a new spot.
-					w.pausedUntil = now + rng:NextNumber(PAUSE_MIN, PAUSE_MAX)
-					w.target = Roam.randomTarget(zones, rng, WANDER_RADIUS)
+				if eater and look and not w.prey then
+					w.prey = findPrey(w, zones, now)
+				end
+				local preyRoot = w.prey and Roam.rootOf(w.prey)
+				if eater and w.prey and preyRoot and not Roam.inZone(zones, preyRoot.Position) then
+					local victim = w.prey :: Player
+					local distance = (Roam.flat(preyRoot.Position) - Roam.flat(w.position)).Magnitude
+					if distance > eater.sightRange * 1.5 then
+						w.prey = nil -- got away
+					elseif distance <= eater.gulpRange then
+						-- Gulp: face the player, stand still with the mouth open, send them home.
+						w.prey = nil
+						w.lastGulp[victim] = now
+						w.pausedUntil = now + GULP_SECONDS
+						local toward = Roam.flat(preyRoot.Position - w.position)
+						if toward.Magnitude > 0.1 then
+							w.facing = toward.Unit
+						end
+						gulp:FireAllClients(w.model, victim)
+						task.delay(SEND_HOME_AFTER, sendHome, victim)
+					else
+						w.position, w.facing, speed =
+							Roam.step(w.position, w.facing, preyRoot.Position, eater.chaseSpeed, dt)
+					end
+				else
+					w.prey = nil
+					w.position, w.facing, speed = Roam.step(w.position, w.facing, w.target, w.speed, dt)
+					if speed == 0 then
+						-- Arrived: stand and look around for a moment, then pick a new spot.
+						w.pausedUntil = now + rng:NextNumber(PAUSE_MIN, PAUSE_MAX)
+						w.target = Roam.randomTarget(zones, rng, WANDER_RADIUS)
+					end
 				end
 			end
 			-- Heavy, lurching walk: lean side to side and bob; breathe slowly while standing.
