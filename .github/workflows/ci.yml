@@ -23,6 +23,7 @@ jobs:
           unzip -q rokit.zip -d "$HOME/.rokit-bin" && rm rokit.zip
           "$HOME/.rokit-bin/rokit" self-install
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GITHUB_TOKEN" --skip-parse --skip-verify
           "$HOME/.rokit/bin/rokit" install --no-trust-check
       - run: stylua --check .
       - run: selene src
@@ -40,6 +41,7 @@ jobs:
           unzip -q rokit.zip -d "$HOME/.rokit-bin" && rm rokit.zip
           "$HOME/.rokit-bin/rokit" self-install
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GITHUB_TOKEN" --skip-parse --skip-verify
           "$HOME/.rokit/bin/rokit" install --no-trust-check
       - run: rojo sourcemap -o sourcemap.json
       # Roblox API definitions pinned to the same luau-lsp version as rokit.toml
@@ -59,6 +61,7 @@ jobs:
           unzip -q rokit.zip -d "$HOME/.rokit-bin" && rm rokit.zip
           "$HOME/.rokit-bin/rokit" self-install
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GITHUB_TOKEN" --skip-parse --skip-verify
           "$HOME/.rokit/bin/rokit" install --no-trust-check
       - run: lune run scripts/test
 
@@ -75,6 +78,7 @@ jobs:
           unzip -q rokit.zip -d "$HOME/.rokit-bin" && rm rokit.zip
           "$HOME/.rokit-bin/rokit" self-install
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GITHUB_TOKEN" --skip-parse --skip-verify
           "$HOME/.rokit/bin/rokit" install --no-trust-check
       - run: mkdir -p build && rojo build -o build/game.rbxl && sha256sum build/game.rbxl > build/SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
