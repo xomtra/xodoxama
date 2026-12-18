@@ -51,13 +51,13 @@ local gui = new("ScreenGui", {
 -- Coins card (top left)
 local coinsCard = panel({
 	Parent = gui,
-	Position = UDim2.new(0, 16, 0, 60),
+	Position = UDim2.fromOffset(16, 60),
 	Size = UDim2.fromOffset(230, 92),
 })
 UiKit.padding(10).Parent = coinsCard
 local coinsLabel = label({
 	Parent = coinsCard,
-	Size = UDim2.new(1, 0, 0.55, 0),
+	Size = UDim2.fromScale(1, 0.55),
 	Text = "🪙 …",
 	TextColor3 = UiKit.ACCENT,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -65,7 +65,7 @@ local coinsLabel = label({
 local incomeLabel = label({
 	Parent = coinsCard,
 	Position = UDim2.fromScale(0, 0.6),
-	Size = UDim2.new(1, 0, 0.4, 0),
+	Size = UDim2.fromScale(1, 0.4),
 	Text = "",
 	TextColor3 = UiKit.MUTED,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -469,7 +469,7 @@ local function fighterRow(parent: Frame, fighter: any, color: Color3, order: num
 	)
 	label({
 		Parent = row,
-		Size = UDim2.new(0.42, 0, 1, 0),
+		Size = UDim2.fromScale(0.42, 1),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = if def then def.displayName else "?",
 	})

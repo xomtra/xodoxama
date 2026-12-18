@@ -33,7 +33,7 @@ local function healthBar(root: BasePart, name: string, color: Color3): Frame
 	gui.MaxDistance = 150
 	gui.AlwaysOnTop = true
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0.55, 0)
+	title.Size = UDim2.fromScale(1, 0.55)
 	title.BackgroundTransparency = 1
 	title.TextScaled = true
 	title.Font = Enum.Font.FredokaOne
