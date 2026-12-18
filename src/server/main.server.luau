@@ -19,8 +19,10 @@ local Net = require(script.Parent.Net)
 local World = require(script.Parent.Services.World)
 local Bases = require(script.Parent.Services.Bases)
 local Arena = require(script.Parent.Services.Arena)
+local Sumak = require(script.Parent.Services.Sumak)
 
 World.ensure(GameConfig.BASE_COUNT, GameConfig.SLOTS_PER_BASE)
+Sumak.start()
 
 local rng = Random.new()
 

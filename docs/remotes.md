@@ -16,5 +16,5 @@ which checks ownership and game state on the server. Anything that fails is drop
 
 ## Server -> client (no input accepted)
 
-`State`, `Notify`, `Hatched`, `BattleUpdate`, `ArenaStatus`. Created with `Net.event`; the server
+`State`, `Notify`, `Hatched`, `BattleUpdate`, `ArenaStatus`, `Bitten` (Šumák bump direction). Created with `Net.event`; the server
 ignores anything a client fires on them.

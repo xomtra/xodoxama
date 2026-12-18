@@ -608,3 +608,23 @@ end)
 remote("BattleUpdate").OnClientEvent:Connect(function(snapshot: any)
 	renderBattle(snapshot)
 end)
+
+-- Šumák caught us: a cartoon bump and tumble, nothing is lost. The server only says which way;
+-- the client moves its own character because it owns the character's physics.
+remote("Bitten").OnClientEvent:Connect(function(direction: Vector3)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or typeof(direction) ~= "Vector3" then
+		return
+	end
+	local away = if direction.Magnitude > 0.01 then direction.Unit else Vector3.zAxis
+	humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)
+	root.AssemblyLinearVelocity = away * 45 + Vector3.new(0, 35, 0)
+	notice("CHŇAP! Šumák tě kousl. Uteč mu na základnu!", "warn")
+	task.delay(1.5, function()
+		if humanoid.Parent then
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+end)
