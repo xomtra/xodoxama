@@ -1,0 +1,6 @@
+# The owner must review CI, scripts and data/security-sensitive code.
+/.github/ @DDD212X
+/scripts/ @DDD212X
+/src/server/Data/ @DDD212X
+/src/server/Net.luau @DDD212X
+/rokit.toml @DDD212X
