@@ -16,6 +16,7 @@ type PartSpec = {
 	color: Color3,
 	material: Enum.Material?,
 	stretch: Vector3?, -- non-uniform ellipsoid via a sphere SpecialMesh
+	weldTo: BasePart?, -- weld to this part instead of the Root (for parts that move with a limb)
 }
 
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -73,7 +74,7 @@ local function addPart(model: Model, root: BasePart, spec: PartSpec, scale: numb
 		mesh.Parent = part
 	end
 	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
+	weld.Part0 = spec.weldTo or root
 	weld.Part1 = part
 	weld.Parent = part
 	part.Parent = model
@@ -270,6 +271,164 @@ function MonsterModels.build(monsterId: string, scale: number?): Model
 		}, s)
 	end
 	return model
+end
+
+-- Šumák: a grumpy walking TV (our own design, see navrhy/postavy in the project files). Not a hatchable
+-- monster: one of him wanders the map and chases players (Server/Services/Sumak). The legs hang on
+-- Motor6D hips so the server can swing them; the returned hips are { left, right }.
+function MonsterModels.buildSumak(scale: number?): (Model, { Motor6D })
+	local s = scale or 1
+	local model, root = makeRoot("Sumak", s)
+	local case = Color3.fromRGB(221, 90, 51)
+	local glow = Color3.fromRGB(125, 255, 106)
+	local screenColor = Color3.fromRGB(22, 60, 51)
+	local metal = Color3.fromRGB(138, 150, 166)
+	local front = -1.62 -- front face of the case (-Z is the front)
+	addPart(model, root, {
+		name = "Case",
+		shape = "Block",
+		size = Vector3.new(4.4, 3.6, 3.2),
+		offset = CFrame.new(),
+		color = case,
+	}, s)
+	addPart(model, root, {
+		name = "Bezel",
+		shape = "Block",
+		size = Vector3.new(3.8, 3, 0.1),
+		offset = CFrame.new(0, 0, front - 0.03),
+		color = Color3.fromRGB(29, 43, 42),
+	}, s)
+	addPart(model, root, {
+		name = "Screen",
+		shape = "Block",
+		size = Vector3.new(3.5, 2.7, 0.1),
+		offset = CFrame.new(0, 0, front - 0.08),
+		color = screenColor,
+		material = Enum.Material.Glass,
+	}, s)
+	local faceZ = front - 0.16
+	local function glowBlock(name: string, size: Vector3, offset: CFrame, color: Color3?)
+		addPart(model, root, {
+			name = name,
+			shape = "Block",
+			size = Vector3.new(size.X, size.Y, 0.06),
+			offset = CFrame.new(0, 0, faceZ) * offset,
+			color = color or glow,
+			material = if color then Enum.Material.SmoothPlastic else Enum.Material.Neon,
+		}, s)
+	end
+	-- Furious face: heavy brows meeting in the middle, squinting eyes, a deep frown with two fangs.
+	for _, side in { -1, 1 } do
+		glowBlock(
+			"Brow",
+			Vector3.new(1.3, 0.28, 0),
+			CFrame.new(0.72 * side, 0.68, 0) * CFrame.Angles(0, 0, math.rad(-24 * side))
+		)
+		glowBlock(
+			"Eye",
+			Vector3.new(0.9, 0.36, 0),
+			CFrame.new(0.75 * side, 0.12, 0) * CFrame.Angles(0, 0, math.rad(-10 * side))
+		)
+		glowBlock(
+			"Pupil",
+			Vector3.new(0.2, 0.2, 0),
+			CFrame.new(0.5 * side, 0.1, -0.02),
+			Color3.fromRGB(13, 34, 29)
+		)
+		glowBlock(
+			"Frown",
+			Vector3.new(0.9, 0.18, 0),
+			CFrame.new(0.85 * side, -0.85, 0) * CFrame.Angles(0, 0, math.rad(28 * side))
+		)
+		glowBlock("Fang", Vector3.new(0.14, 0.24, 0), CFrame.new(0.38 * side, -0.78, 0))
+	end
+	glowBlock("Frown", Vector3.new(0.75, 0.18, 0), CFrame.new(0, -0.6, 0))
+	-- Side panel (+X): one big dial and a speaker grill.
+	addPart(model, root, {
+		name = "Dial",
+		shape = "Cylinder",
+		size = Vector3.new(0.25, 0.9, 0.9),
+		offset = CFrame.new(2.25, 0.9, -0.3),
+		color = Color3.fromRGB(255, 210, 60),
+	}, s)
+	for i = 0, 3 do
+		addPart(model, root, {
+			name = "Grill",
+			shape = "Block",
+			size = Vector3.new(0.06, 0.12, 1.6),
+			offset = CFrame.new(2.22, -0.2 - i * 0.35, 0.2),
+			color = Color3.fromRGB(125, 47, 26),
+		}, s)
+	end
+	-- One springy antenna with a glowing bulb.
+	addPart(model, root, {
+		name = "Antenna",
+		shape = "Cylinder",
+		size = Vector3.new(2.4, 0.18, 0.18),
+		offset = CFrame.new(0.5, 3, 0.4) * CFrame.Angles(0, 0, math.rad(80)),
+		color = metal,
+	}, s)
+	for i = 0, 2 do
+		addPart(model, root, {
+			name = "Coil",
+			shape = "Cylinder",
+			size = Vector3.new(0.14, 0.5, 0.5),
+			offset = CFrame.new(0.44, 2.2 + i * 0.22, 0.4) * CFrame.Angles(0, 0, math.rad(90)),
+			color = metal,
+		}, s)
+	end
+	local bulb = addPart(model, root, {
+		name = "Bulb",
+		size = Vector3.one * 0.7,
+		offset = CFrame.new(0.7, 4.25, 0.4),
+		color = Color3.fromRGB(255, 210, 60),
+		material = Enum.Material.Neon,
+	}, s)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 220, 120)
+	light.Range = 10 * s
+	light.Parent = bulb
+	-- Two thin metal legs with round rubber feet, hanging on hips under the case.
+	local hips = {}
+	local legLength = 2.4
+	for _, side in { -1, 1 } do
+		local hipLocal = CFrame.new(1.1 * side, -1.8, 0)
+		local leg = addPart(model, root, {
+			name = "Leg",
+			shape = "Cylinder",
+			size = Vector3.new(legLength, 0.25, 0.25),
+			offset = hipLocal * CFrame.new(0, -legLength / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			color = metal,
+		}, s)
+		addPart(model, root, {
+			name = "Foot",
+			shape = "Cylinder",
+			size = Vector3.new(0.35, 1.3, 1.3),
+			offset = hipLocal * CFrame.new(0, -legLength, -0.15) * CFrame.Angles(0, 0, math.pi / 2),
+			color = Color3.fromRGB(58, 63, 74),
+			weldTo = leg,
+		}, s)
+		-- Replace the leg's weld with a hip joint the server can rotate.
+		local weld = leg:FindFirstChildOfClass("WeldConstraint")
+		if weld then
+			weld:Destroy()
+		end
+		local hipWorld = root.CFrame * (hipLocal.Rotation + hipLocal.Position * s)
+		local hip = Instance.new("Motor6D")
+		hip.Name = "Hip"
+		hip.Part0 = root
+		hip.Part1 = leg
+		hip.C0 = root.CFrame:Inverse() * hipWorld
+		hip.C1 = leg.CFrame:Inverse() * hipWorld
+		hip.Parent = root
+		table.insert(hips, hip)
+	end
+	return model, hips
+end
+
+-- Height of the Root above the ground at the given scale (feet touch the ground).
+function MonsterModels.sumakHeight(scale: number?): number
+	return (1.8 + 2.4 + 0.17) * (scale or 1)
 end
 
 local EGG_COLORS: { [string]: { Color3 } } = {
