@@ -16,7 +16,47 @@ local CreatureConfig = require(Shared.Config.Creatures)
 local MeshTypes = require(Shared.Visuals.Creatures.MeshTypes)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 
+local Version = require(Shared.Version)
+
 local Creatures = {}
+
+-- Small status line at the bottom of the screen: build number and how each creature was built.
+-- A prototype aid for finding why creatures show up as blobs in the published game.
+local status: { [string]: string } = {}
+local statusLabel: TextLabel? = nil
+
+local function showStatus()
+	local parts = { `build {Version.BUILD}` }
+	for _, c in CreatureConfig do
+		local s = status[c.id]
+		if s then
+			table.insert(parts, `{c.name}: {s}`)
+		end
+	end
+	if statusLabel then
+		statusLabel.Text = table.concat(parts, " · ")
+	end
+end
+
+local function makeStatusLabel()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CreatureStatus"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 50
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 1, -4)
+	label.Size = UDim2.fromOffset(600, 36)
+	label.BackgroundTransparency = 0.4
+	label.BackgroundColor3 = Color3.new(0, 0, 0)
+	label.TextColor3 = Color3.fromRGB(255, 120, 120)
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Parent = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	statusLabel = label
+	showStatus()
+end
 
 -- Toilet flush by Pro Sound Effects, licensed for use on Roblox (Creator Store asset 9126104501).
 local FLUSH_SOUND = "rbxassetid://9126104501"
@@ -130,8 +170,12 @@ local function attach(model: Model)
 	if not data then
 		return
 	end
+	status[creature.id] = "building"
+	showStatus()
 	local mesh = buildMesh(data)
 	local body: BasePart = mesh or blob(data)
+	status[creature.id] = if mesh then "ok" else lastFailure
+	showStatus()
 	if not mesh then
 		local gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromOffset(360, 60)
@@ -212,6 +256,8 @@ local function safeAttach(model: Model)
 	local ok, err = pcall(attach, model)
 	if not ok then
 		warn("Creature", model.Name, "could not be shown:", err)
+		status[model.Name] = "error " .. tostring(err)
+		showStatus()
 	end
 end
 
@@ -250,6 +296,7 @@ local function onGulp(model: Model, victim: Player)
 end
 
 function Creatures.start()
+	makeStatusLabel()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local gulp = remotes:WaitForChild("Gulp") :: RemoteEvent
 	gulp.OnClientEvent:Connect(onGulp)
