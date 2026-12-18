@@ -6,24 +6,17 @@ local Types = require("../Types")
 local Eggs: { [string]: Types.EggDef } = {
 	mud = {
 		id = "mud",
-		displayName = "Mud Egg",
+		displayName = "Bahenní vejce",
 		price = 50,
 		hatchSeconds = 20,
-		weights = { pebblo = 50, mossjaw = 30, sparkfin = 15, cragtoe = 5 },
+		weights = { pebblo = 70, sparkfin = 25, embertail = 5 },
 	},
 	stone = {
 		id = "stone",
-		displayName = "Stone Egg",
-		price = 600,
-		hatchSeconds = 60,
-		weights = { sparkfin = 30, cragtoe = 30, boltback = 25, embertail = 12, glacimaw = 3 },
-	},
-	storm = {
-		id = "storm",
-		displayName = "Storm Egg",
-		price = 8000,
-		hatchSeconds = 180,
-		weights = { embertail = 35, glacimaw = 30, thundrake = 22, voidhorn = 11, solarex = 2 },
+		displayName = "Kamenné vejce",
+		price = 400,
+		hatchSeconds = 45,
+		weights = { pebblo = 20, sparkfin = 50, embertail = 30 },
 	},
 }
 
