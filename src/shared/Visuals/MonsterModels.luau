@@ -426,6 +426,273 @@ function MonsterModels.buildSumak(scale: number?): (Model, { Motor6D })
 	return model, hips
 end
 
+-- Turns a part's weld to the Root into a joint the server can move. C0 and C1 meet at `pivotLocal`
+-- (in Root space, unscaled), so rotating C0 turns the part around that point.
+local function jointAt(
+	root: BasePart,
+	part: BasePart,
+	pivotLocal: CFrame,
+	scale: number,
+	name: string
+): Motor6D
+	local weld = part:FindFirstChildOfClass("WeldConstraint")
+	if weld then
+		weld:Destroy()
+	end
+	local pivotWorld = root.CFrame * (pivotLocal.Rotation + pivotLocal.Position * scale)
+	local joint = Instance.new("Motor6D")
+	joint.Name = name
+	joint.Part0 = root
+	joint.Part1 = part
+	joint.C0 = root.CFrame:Inverse() * pivotWorld
+	joint.C1 = part.CFrame:Inverse() * pivotWorld
+	joint.Parent = root
+	return joint
+end
+
+export type BrucilkaJoints = { shoulder: Motor6D, poop: Motor6D }
+
+-- Bručilka: a sulky, cross-eyed forest fairy with her tongue out, PET bottles instead of wings, a
+-- baseball bat and a swirly poop on her head (our own design, see navrhy/postavy in the project
+-- files). The bat arm hangs on a shoulder joint and the poop on its own joint so the server can swing
+-- and spin them.
+function MonsterModels.buildBrucilka(scale: number?): (Model, BrucilkaJoints)
+	local s = scale or 1
+	local model, root = makeRoot("Brucilka", s)
+	local skin = Color3.fromRGB(242, 196, 155)
+	local green = Color3.fromRGB(76, 175, 80)
+	local hair = Color3.fromRGB(139, 74, 43)
+	local poopColor = Color3.fromRGB(138, 90, 43)
+	local function add(spec: PartSpec): BasePart
+		return addPart(model, root, spec, s)
+	end
+	-- Dress of leaves and body
+	add({
+		name = "Dress",
+		shape = "Cylinder",
+		size = Vector3.new(2, 2.3, 2.3),
+		offset = CFrame.new(0, -0.6, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = green,
+	})
+	for i = 0, 5 do
+		local angle = i / 6 * math.pi * 2
+		add({
+			name = "Leaf",
+			shape = "Wedge",
+			size = Vector3.new(0.7, 0.8, 0.5),
+			offset = CFrame.Angles(0, angle, 0) * CFrame.new(0, -1.9, -1) * CFrame.Angles(math.pi, 0, 0),
+			color = Color3.fromRGB(61, 143, 64),
+		})
+	end
+	add({
+		name = "Torso",
+		shape = "Block",
+		size = Vector3.new(1.3, 1.3, 0.9),
+		offset = CFrame.new(0, 0.9, 0),
+		color = green,
+	})
+	add({
+		name = "Belt",
+		shape = "Block",
+		size = Vector3.new(1.4, 0.18, 1),
+		offset = CFrame.new(0, 0.3, 0),
+		color = Color3.fromRGB(255, 180, 100),
+	})
+	-- Head, hair
+	add({ name = "Head", size = Vector3.one * 2, offset = CFrame.new(0, 2.5, 0), color = skin })
+	add({ name = "Hair", size = Vector3.one * 2.15, offset = CFrame.new(0, 2.65, 0.18), color = hair })
+	add({
+		name = "LongHair",
+		shape = "Block",
+		size = Vector3.new(2, 2.4, 0.6),
+		offset = CFrame.new(0, 1.6, 0.65),
+		color = hair,
+	})
+	-- Sulky, cross-eyed face with the tongue out (front is -Z)
+	for _, side in { -1, 1 } do
+		add({
+			name = "Eye",
+			size = Vector3.one * 0.55,
+			offset = CFrame.new(0.38 * side, 2.55, -0.82),
+			color = WHITE,
+		})
+		add({
+			name = "Pupil",
+			size = Vector3.one * 0.26,
+			offset = CFrame.new(0.25 * side, 2.52, -1.05),
+			color = BLACK,
+		})
+		add({
+			name = "Brow",
+			shape = "Block",
+			size = Vector3.new(0.6, 0.11, 0.1),
+			offset = CFrame.new(0.38 * side, 2.95, -0.9) * CFrame.Angles(0, 0, math.rad(-18 * side)),
+			color = Color3.fromRGB(90, 53, 32),
+		})
+		add({
+			name = "Lid",
+			shape = "Block",
+			size = Vector3.new(0.55, 0.14, 0.2),
+			offset = CFrame.new(0.38 * side, 2.74, -0.95),
+			color = Color3.fromRGB(232, 176, 143),
+		})
+		add({
+			name = "Blush",
+			size = Vector3.one * 0.3,
+			offset = CFrame.new(0.62 * side, 2.2, -0.72),
+			color = Color3.fromRGB(255, 154, 168),
+		})
+	end
+	add({
+		name = "Nose",
+		size = Vector3.one * 0.25,
+		offset = CFrame.new(0, 2.3, -1),
+		color = Color3.fromRGB(238, 169, 136),
+	})
+	add({
+		name = "Mouth",
+		shape = "Block",
+		size = Vector3.new(0.45, 0.14, 0.1),
+		offset = CFrame.new(0, 2.02, -0.95),
+		color = Color3.fromRGB(122, 46, 42),
+	})
+	add({
+		name = "Tongue",
+		shape = "Block",
+		size = Vector3.new(0.3, 1, 0.08),
+		offset = CFrame.new(0, 1.55, -1.02) * CFrame.Angles(math.rad(-12), 0, 0),
+		color = Color3.fromRGB(255, 127, 147),
+	})
+	-- Swirly poop on the head, on its own joint so it can spin
+	local poopBase = add({
+		name = "Poop",
+		shape = "Cylinder",
+		size = Vector3.new(0.4, 1.6, 1.6),
+		offset = CFrame.new(0, 3.5, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = poopColor,
+	})
+	for i, d in { 1.2, 0.8 } do
+		add({
+			name = "Poop",
+			shape = "Cylinder",
+			size = Vector3.new(0.38, d, d),
+			offset = CFrame.new(0, 3.5 + i * 0.34, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			color = Color3.fromRGB(155 + i * 8, 101 + i * 6, 51),
+			weldTo = poopBase,
+		})
+	end
+	add({
+		name = "PoopTip",
+		shape = "Wedge",
+		size = Vector3.new(0.3, 0.45, 0.4),
+		offset = CFrame.new(0.05, 4.4, 0),
+		color = Color3.fromRGB(176, 122, 64),
+		weldTo = poopBase,
+	})
+	local poop = jointAt(root, poopBase, CFrame.new(0, 3.5, 0), s, "PoopSpin")
+	-- PET bottles instead of wings
+	local back = Vector3.new(0, 1, 0.5)
+	for _, dir in
+		{
+			Vector3.new(1, 0.6, 0.5),
+			Vector3.new(-1, 0.6, 0.5),
+			Vector3.new(1, -0.5, 0.5),
+			Vector3.new(-1, -0.5, 0.5),
+		}
+	do
+		local d = dir.Unit
+		local center = back + d * 1.4
+		local frame = CFrame.lookAt(center, center + d) * CFrame.Angles(0, math.pi / 2, 0)
+		local bottle = add({
+			name = "Bottle",
+			shape = "Cylinder",
+			size = Vector3.new(2, 0.75, 0.75),
+			offset = frame,
+			color = Color3.fromRGB(170, 220, 255),
+			material = Enum.Material.Glass,
+		})
+		bottle.Transparency = 0.35
+		add({
+			name = "Label",
+			shape = "Cylinder",
+			size = Vector3.new(0.35, 0.78, 0.78),
+			offset = frame,
+			color = WHITE,
+		})
+		add({
+			name = "Cap",
+			shape = "Cylinder",
+			size = Vector3.new(0.2, 0.35, 0.35),
+			offset = frame * CFrame.new(1.1, 0, 0),
+			color = Color3.fromRGB(47, 127, 216),
+		})
+	end
+	-- Legs, feet, left arm
+	for _, side in { -1, 1 } do
+		add({
+			name = "Leg",
+			shape = "Cylinder",
+			size = Vector3.new(1.4, 0.35, 0.35),
+			offset = CFrame.new(0.3 * side, -2.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			color = skin,
+		})
+		add({
+			name = "Foot",
+			size = Vector3.one * 0.5,
+			offset = CFrame.new(0.3 * side, -2.95, -0.1),
+			color = green,
+		})
+	end
+	add({
+		name = "ArmL",
+		shape = "Cylinder",
+		size = Vector3.new(1.4, 0.32, 0.32),
+		offset = CFrame.new(-0.95, 0.75, 0) * CFrame.Angles(0, 0, math.rad(70)),
+		color = skin,
+	})
+	-- Right arm with the baseball bat, on a shoulder joint for swinging
+	local shoulderLocal = CFrame.new(0.8, 1.35, 0)
+	local arm = add({
+		name = "ArmR",
+		shape = "Cylinder",
+		size = Vector3.new(1.3, 0.32, 0.32),
+		offset = shoulderLocal * CFrame.new(0.2, -0.3, -0.45) * CFrame.Angles(0, math.rad(60), math.rad(-30)),
+		color = skin,
+	})
+	local hand = shoulderLocal * CFrame.new(0.4, -0.55, -0.95)
+	add({
+		name = "BatHandle",
+		shape = "Cylinder",
+		size = Vector3.new(1.4, 0.22, 0.22),
+		offset = hand * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = Color3.fromRGB(217, 163, 92),
+		weldTo = arm,
+	})
+	add({
+		name = "BatGrip",
+		shape = "Cylinder",
+		size = Vector3.new(0.4, 0.26, 0.26),
+		offset = hand * CFrame.Angles(0, 0, math.pi / 2),
+		color = Color3.fromRGB(232, 76, 61),
+		weldTo = arm,
+	})
+	add({
+		name = "BatBarrel",
+		shape = "Cylinder",
+		size = Vector3.new(1.6, 0.48, 0.48),
+		offset = hand * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = Color3.fromRGB(217, 163, 92),
+		weldTo = arm,
+	})
+	local shoulder = jointAt(root, arm, shoulderLocal, s, "Shoulder")
+	return model, { shoulder = shoulder, poop = poop }
+end
+
+-- Distance from Bručilka's Root down to the soles of her feet.
+function MonsterModels.brucilkaFeet(scale: number?): number
+	return 3.2 * (scale or 1)
+end
+
 -- Height of the Root above the ground at the given scale (feet touch the ground).
 function MonsterModels.sumakHeight(scale: number?): number
 	return (1.8 + 2.4 + 0.17) * (scale or 1)

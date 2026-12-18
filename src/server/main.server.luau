@@ -20,9 +20,12 @@ local World = require(script.Parent.Services.World)
 local Bases = require(script.Parent.Services.Bases)
 local Arena = require(script.Parent.Services.Arena)
 local Sumak = require(script.Parent.Services.Sumak)
+local Brucilka = require(script.Parent.Services.Brucilka)
+local Hearts = require(script.Parent.Services.Hearts)
 
 World.ensure(GameConfig.BASE_COUNT, GameConfig.SLOTS_PER_BASE)
 Sumak.start()
+Brucilka.start()
 
 local rng = Random.new()
 
@@ -99,6 +102,8 @@ local function sync(player: Player)
 		coins = math.floor(profile.coins),
 		coinsPerSecond = cps,
 		wins = profile.stats.wins,
+		hearts = Hearts.get(player),
+		maxHearts = Hearts.MAX,
 		losses = profile.stats.losses,
 		monsters = monsters,
 		hatching = eggs,
@@ -170,6 +175,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PlayerData.save(player.UserId, true)
 	Bases.release(player)
 	Net.forget(player)
+	Hearts.forget(player)
 	hatching[player] = nil
 end)
 
@@ -327,6 +333,25 @@ Arena.onFinished(function(outcome: Arena.Outcome)
 	end
 	sync(winner)
 	sync(loser)
+end)
+
+Hearts.onChanged(function(player: Player, hearts: number, reason: Hearts.Reason)
+	if reason == "bite" then
+		tell(
+			player,
+			`CHŇAP! Šumák ti ukousl srdíčko (zbývá {hearts}). Bručilka ti je přičaruje.`,
+			"warn"
+		)
+	elseif reason == "empty" then
+		tell(
+			player,
+			"CHŇAP! Došla srdíčka, Šumák tě poslal domů na základnu. Nic jsi neztratil.",
+			"warn"
+		)
+	else
+		tell(player, "BAC! Bručilka ti pálkou přičarovala srdíčka.", "win")
+	end
+	sync(player)
 end)
 
 -- One tick per second: income and hatching.

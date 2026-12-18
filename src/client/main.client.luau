@@ -30,6 +30,8 @@ type ClientState = {
 	coinsPerSecond: number,
 	wins: number,
 	losses: number,
+	hearts: number,
+	maxHearts: number,
 	monsters: { MonsterEntry },
 	hatching: { { slot: number, eggId: string, readyIn: number } },
 	slots: number,
@@ -52,22 +54,30 @@ local gui = new("ScreenGui", {
 local coinsCard = panel({
 	Parent = gui,
 	Position = UDim2.fromOffset(16, 60),
-	Size = UDim2.fromOffset(230, 92),
+	Size = UDim2.fromOffset(230, 124),
 })
 UiKit.padding(10).Parent = coinsCard
 local coinsLabel = label({
 	Parent = coinsCard,
-	Size = UDim2.fromScale(1, 0.55),
+	Size = UDim2.fromScale(1, 0.4),
 	Text = "🪙 …",
 	TextColor3 = UiKit.ACCENT,
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 local incomeLabel = label({
 	Parent = coinsCard,
-	Position = UDim2.fromScale(0, 0.6),
-	Size = UDim2.fromScale(1, 0.4),
+	Position = UDim2.fromScale(0, 0.42),
+	Size = UDim2.fromScale(1, 0.28),
 	Text = "",
 	TextColor3 = UiKit.MUTED,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+local heartsLabel = label({
+	Parent = coinsCard,
+	Position = UDim2.fromScale(0, 0.72),
+	Size = UDim2.fromScale(1, 0.28),
+	Text = "",
+	TextColor3 = Color3.fromRGB(255, 110, 140),
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
@@ -577,6 +587,8 @@ remote("State").OnClientEvent:Connect(function(snapshot: ClientState)
 	state = snapshot
 	coinsLabel.Text = `🪙 {snapshot.coins}`
 	incomeLabel.Text = `+{snapshot.coinsPerSecond} za sekundu · výhry {snapshot.wins}`
+	heartsLabel.Text = string.rep("❤", snapshot.hearts)
+		.. string.rep("♡", snapshot.maxHearts - snapshot.hearts)
 	for eggId, b in buyButtons do
 		local affordable = snapshot.coins >= Eggs[eggId].price
 		b.BackgroundTransparency = if affordable then 0 else 0.5
@@ -621,7 +633,6 @@ remote("Bitten").OnClientEvent:Connect(function(direction: Vector3)
 	local away = if direction.Magnitude > 0.01 then direction.Unit else Vector3.zAxis
 	humanoid:ChangeState(Enum.HumanoidStateType.FallingDown)
 	root.AssemblyLinearVelocity = away * 45 + Vector3.new(0, 35, 0)
-	notice("CHŇAP! Šumák tě kousl. Uteč mu na základnu!", "warn")
 	task.delay(1.5, function()
 		if humanoid.Parent then
 			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
