@@ -15,6 +15,7 @@ local Hatch = require(Shared.Logic.Hatch)
 local Text = require(Shared.Text)
 local MonsterModels = require(Shared.Visuals.MonsterModels)
 local UiKit = require(script.Parent.UiKit)
+local Creatures = require(script.Parent.Creatures)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -79,6 +80,7 @@ local heartsLabel = label({
 	Text = "",
 	TextColor3 = Color3.fromRGB(255, 110, 140),
 	TextXAlignment = Enum.TextXAlignment.Left,
+	Visible = false, -- nothing takes or gives hearts while Šumák and Bručilka are out of the game
 })
 
 -- Notices (top centre)
@@ -639,3 +641,5 @@ remote("Bitten").OnClientEvent:Connect(function(direction: Vector3)
 		end
 	end)
 end)
+
+Creatures.start()

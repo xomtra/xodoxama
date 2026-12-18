@@ -39,6 +39,9 @@ when the place has none, so an empty Baseplate place is enough. A map built in S
 3. For duels: **Test > Clients and Servers**, 2 players. Both pick a monster and click **Souboj 1v1**.
 4. Without *Game Settings > Security > Enable Studio Access to API Services* each test starts with a
    fresh profile that is not saved. That is fine for a test with kids.
+5. The roaming creatures (Stínožrout, Hromotluk, Hejkal) are smooth meshes built at runtime. Turn on
+   *Game Settings > Security > Allow Mesh / Image APIs* (needed in Studio and in the published game),
+   otherwise they show up as dark blobs. Their source models are in `art/creatures/`.
 
 ## Checks (same as CI)
 
