@@ -134,9 +134,11 @@ local function attach(model: Model)
 	local body: BasePart = mesh or blob(data)
 	if not mesh then
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(320, 40)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, -1, 0)
-		gui.MaxDistance = 60
+		gui.Size = UDim2.fromOffset(360, 60)
+		-- Above the blob and on top: inside the blob the text was hidden.
+		gui.StudsOffsetWorldSpace = Vector3.new(0, data.size.Y / 2 + 3, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 200
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
