@@ -19,13 +19,12 @@ local Net = require(script.Parent.Net)
 local World = require(script.Parent.Services.World)
 local Bases = require(script.Parent.Services.Bases)
 local Arena = require(script.Parent.Services.Arena)
-local Sumak = require(script.Parent.Services.Sumak)
-local Brucilka = require(script.Parent.Services.Brucilka)
+local Wanderers = require(script.Parent.Services.Wanderers)
 local Hearts = require(script.Parent.Services.Hearts)
 
 World.ensure(GameConfig.BASE_COUNT, GameConfig.SLOTS_PER_BASE)
-Sumak.start()
-Brucilka.start()
+-- Šumák and Bručilka are out of the game for now (MD 2026-12-18); their code stays for later.
+Wanderers.start()
 
 local rng = Random.new()
 
