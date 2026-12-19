@@ -87,6 +87,9 @@ function Wanderers.start()
 	local walkers: { Walker } = {}
 
 	for _, creature in CreatureConfig do
+		if creature.carrier then
+			continue -- flyers move in Flyers.luau
+		end
 		local data = Meshes[creature.mesh]
 		assert(data, "missing mesh " .. creature.mesh)
 		local model = Instance.new("Model")

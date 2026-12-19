@@ -16,5 +16,5 @@ which checks ownership and game state on the server. Anything that fails is drop
 
 ## Server -> client (no input accepted)
 
-`State`, `Notify`, `Hatched`, `BattleUpdate`, `ArenaStatus`, `Bitten` (Šumák bump direction), `Gulp` (creature model, eaten player: Hejkal opens its mouth and a toilet flushes; the server sends the player home). Created with `Net.event`; the server
+`State`, `Notify`, `Hatched`, `BattleUpdate`, `ArenaStatus`, `Bitten` (Šumák bump direction), `Gulp` (creature model, eaten player: Hejkal opens its mouth and a toilet flushes; the server sends the player home), `Carry` (creature model, player, holding: Můra grabbed the player or set them down; the held player's own client hangs their character under the claws). Created with `Net.event`; the server
 ignores anything a client fires on them.

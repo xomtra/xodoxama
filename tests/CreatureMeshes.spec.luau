@@ -17,7 +17,7 @@ local function field(text: string, name: string): { number }
 end
 
 T.describe("Creature meshes", function()
-	for _, name in { "StinozroutMesh", "HromotlukMesh", "HejkalMesh" } do
+	for _, name in { "StinozroutMesh", "HromotlukMesh", "HejkalMesh", "MuraMesh" } do
 		local text = fs.readFile(`{DIR}/{name}.luau`)
 		local verts = field(text, "verts")
 		local colors = field(text, "colors")
@@ -41,8 +41,12 @@ T.describe("Creature meshes", function()
 		end)
 		local skin = field(text, "skin")
 		local _, boneCount = string.gsub(string.match(text, "bones = {(.-)\n\t}") :: string, "pivot =", "")
-		T.it(`{name} has arm and leg bones`, function()
-			for _, bone in { "body", "upperArmL", "lowerArmL", "upperArmR", "lowerArmR" } do
+		T.it(`{name} has arm (or wing) and leg bones`, function()
+			-- Můra flies: strands beat like wings instead of arms (art/creatures/mura.py).
+			local upper = if name == "MuraMesh"
+				then { "body", "wingL", "wingR", "maneL", "maneR" }
+				else { "body", "upperArmL", "lowerArmL", "upperArmR", "lowerArmR" }
+			for _, bone in upper do
 				T.expect(string.find(text, `name = "{bone}"`, 1, true) ~= nil).toBe(true)
 			end
 			for _, bone in { "upperLegL", "lowerLegL", "upperLegR", "lowerLegR" } do

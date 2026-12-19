@@ -121,7 +121,8 @@ function CreatureRig.solve(bones: { MeshTypes.Bone }, pose: Gait.Pose): { CFrame
 end
 
 -- Call once the MeshPart exists. Picks how to show the motion and returns the rig to step each frame.
-function CreatureRig.attach(prepared: Prepared, part: MeshPart): Rig
+-- gait: "walk" (default) or "fly" (Config/Creatures).
+function CreatureRig.attach(prepared: Prepared, part: MeshPart, gait: string?): Rig
 	local data = prepared.data
 	local bones = data.bones
 	local mode = "still"
@@ -184,7 +185,8 @@ function CreatureRig.attach(prepared: Prepared, part: MeshPart): Rig
 		-- Ease in and out of walking so starting and stopping don't snap.
 		walk += (Gait.walkAmount(speed, walkSpeed) - walk) * math.min(1, dt * 6)
 		phase = Gait.advance(phase, moved, data.size.Y)
-		local poses = CreatureRig.solve(bones, Gait.pose(phase, walk, clock))
+		local pose = if gait == "fly" then Gait.fly(clock, walk) else Gait.pose(phase, walk, clock)
+		local poses = CreatureRig.solve(bones, pose)
 		rig.poses = poses
 		if rig.mode == "bones" then
 			if cameraDistance > BONE_MAX_DISTANCE then

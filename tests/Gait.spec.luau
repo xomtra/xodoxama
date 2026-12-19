@@ -47,4 +47,22 @@ T.describe("Gait", function()
 		local phase = Gait.advance(6, 100, 8)
 		T.expect(phase >= 0 and phase < 2 * math.pi).toBe(true)
 	end)
+	T.it("in flight both wings beat up and down together and never stop", function()
+		local up, down = false, false
+		for t = 0, 3, 0.05 do
+			local pose = Gait.fly(t, 0)
+			T.expect(pose.wingL.flail).toBeNear(pose.wingR.flail, 1e-9)
+			up = up or pose.wingL.flail > 0.2
+			down = down or pose.wingL.flail < -0.2
+		end
+		T.expect(up and down).toBe(true)
+	end)
+	T.it("in flight the wings stay within a sane range, also when swooping", function()
+		for t = 0, 5, 0.1 do
+			local pose = Gait.fly(t, 1.3)
+			for _, joint in pose do
+				T.expect(math.abs(joint.swing) < 0.6 and math.abs(joint.flail) < 0.7).toBe(true)
+			end
+		end
+	end)
 end)

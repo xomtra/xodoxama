@@ -78,7 +78,7 @@ end
 -- Why the last mesh fell back to a blob; shown under the blob while we test (prototype only).
 local lastFailure = ""
 
-local function buildMesh(data: MeshTypes.MeshData): (MeshPart?, CreatureRig.Rig?)
+local function buildMesh(data: MeshTypes.MeshData, gait: string?): (MeshPart?, CreatureRig.Rig?)
 	-- Throws (not just returns nil) when "Allow Mesh / Image APIs" is off, so guard it too.
 	local created, editable = pcall(function()
 		return AssetService:CreateEditableMesh()
@@ -119,7 +119,7 @@ local function buildMesh(data: MeshTypes.MeshData): (MeshPart?, CreatureRig.Rig?
 		local prepared = CreatureRig.prepare(data, editable, ids, base)
 		local part = AssetService:CreateMeshPartAsync(Content.fromObject(editable))
 		part.Size = data.size
-		rig = CreatureRig.attach(prepared, part)
+		rig = CreatureRig.attach(prepared, part, gait)
 		return part
 	end)
 	if not ok then
@@ -180,7 +180,7 @@ local function attach(model: Model)
 	local walkSpeed = creature.walkSpeed
 	status[creature.id] = "building"
 	showStatus()
-	local mesh, rig = buildMesh(data)
+	local mesh, rig = buildMesh(data, creature.gait)
 	local body: BasePart = mesh or blob(data)
 	status[creature.id] = if mesh then `ok, limbs: {if rig then rig.mode else "still"}` else lastFailure
 	showStatus()

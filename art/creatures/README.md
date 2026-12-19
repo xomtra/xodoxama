@@ -24,4 +24,9 @@ To check a pose without the game: `python preview_pose.py /tmp/hejkal.json /tmp/
 matplotlib) draws the creature from the side and the front in four moments of the walk. The walk itself
 is `src/shared/Logic/Gait.luau`; the client side is `src/client/CreatureRig.luau`.
 
-Scales used: Stínožrout 3.6, Hromotluk 3.2, Hejkal 3.0 (studs per Blender unit).
+Scales used: Stínožrout 3.6, Hromotluk 3.2, Hejkal 3.0, Můra 3.2 (studs per Blender unit).
+
+`mura.py` (Můra, the flyer) also renders the presentation images on its own:
+`python mura.py -- let out.png [model.glb]` or `-- nese out.png` (holding a blocky player). Run by
+`export.py` it makes lighter strands for the game and adds `mn`/`wg` joints (mane, wings) that only
+steer the strands; they become the bones `maneL/R` and `wingL/R` flapped by `Gait.fly`.

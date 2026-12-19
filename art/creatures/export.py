@@ -17,6 +17,7 @@ PROC = {  # procedural materials -> (dark, light, noise stretch) in sRGB 0..1
     "skin": ((0.16, 0.17, 0.16), (0.33, 0.35, 0.29), (6, 6, 6)),
     "hide": ((0.12, 0.09, 0.08), (0.25, 0.2, 0.16), (14, 14, 14)),
     "bark": ((0.17, 0.16, 0.07), (0.45, 0.42, 0.22), (14, 14, 2.5)),
+    "stin": ((0.03, 0.03, 0.05), (0.11, 0.11, 0.17), (6, 6, 6)),  # Můra's shadow
 }
 BODY_TRIS, PART_TRIS = 2600, 160
 def srgb(c):
@@ -35,7 +36,8 @@ def skeleton():
     raw = ns.get("names") or {k: v[0] for k, v in ns["verts"].items()}
     joints = {i: n for n, i in raw.items()}
     order, edges = ns["order"], ns["edges"]
-    kinds = (("sh", "upperArm"), ("el", "lowerArm"), ("hip", "upperLeg"), ("kn", "lowerLeg"))
+    kinds = (("sh", "upperArm"), ("el", "lowerArm"), ("hip", "upperLeg"), ("kn", "lowerLeg"),
+             ("mn", "mane"), ("wg", "wing"))  # mane/wing: strands of a flyer (mura.py)
     bones = [{"name": "body", "pivot": list(order[raw["pelvis"]][0])}]
     def bone_of(joint):
         n = joints[joint]
