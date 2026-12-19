@@ -62,7 +62,6 @@ end
 
 -- Toilet flush by Pro Sound Effects, licensed for use on Roblox (Creator Store asset 9126104501).
 local FLUSH_SOUND = "rbxassetid://9126104501"
-local FLUSH_SECONDS = 3.5
 local MOUTH_OPEN_SECONDS = 2
 
 type Mouth = { part: BasePart, eater: CreatureConfig.Eater, flush: Sound }
@@ -293,10 +292,7 @@ local function onGulp(model: Model, victim: Player)
 	local open = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	TweenService:Create(mouth.part, open, { Size = mouth.eater.mouthOpen }):Play()
 	mouth.flush.TimePosition = 0
-	mouth.flush:Play()
-	task.delay(FLUSH_SECONDS, function()
-		mouth.flush:Stop()
-	end)
+	mouth.flush:Play() -- the whole flush plays (MD wants it to finish, not cut halfway)
 	task.delay(MOUTH_OPEN_SECONDS, function()
 		TweenService:Create(mouth.part, TweenInfo.new(0.4), { Size = mouth.eater.mouthClosed }):Play()
 	end)
