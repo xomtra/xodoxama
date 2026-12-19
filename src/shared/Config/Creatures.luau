@@ -51,6 +51,25 @@ export type Spitter = {
 	splatSound: string?, -- nil = silent until we have a checked sound id
 }
 
+-- A "smasher" walks toward a player outside the safe zones, lifts its giant club and bonks them into
+-- the ground like a tent peg, with a hollow boom like hitting an empty barrel (MD 2026-12-19:
+-- "hromotluk at ma v ruce obri palici a zatluce postavu do zeme jako kolik", "at to duni jako kdyz se
+-- mladi do prazdneho barelu"). The player sticks out up to the shoulders for a moment, then pops
+-- out. Nothing is lost, and a player who keeps running gets away: the club lands where they stood.
+export type Smasher = {
+	sightRange: number,
+	smashRange: number, -- stops and lifts the club this close (flat studs)
+	chaseSpeed: number,
+	windupSeconds: number, -- lifts the club this long before it comes down
+	reach: number, -- the club lands this far in front of the creature's centre
+	hitRadius: number, -- players this close to where the club lands are bonked
+	sinkDepth: number, -- studs a standing player goes into the ground (a player is about 5 tall)
+	stuckSeconds: number,
+	cooldownSeconds: number, -- per player
+	restSeconds: number, -- between any two smashes
+	bonkSound: string?, -- nil = silent
+}
+
 export type Creature = {
 	id: string,
 	name: string,
@@ -62,6 +81,7 @@ export type Creature = {
 	gait: string?, -- "walk" (default) or "fly": how the limbs move (Shared/Logic/Gait.luau)
 	carrier: Carrier?,
 	spitter: Spitter?,
+	smasher: Smasher?,
 }
 
 local Creatures: { Creature } = {
@@ -96,6 +116,21 @@ local Creatures: { Creature } = {
 		walkSpeed = 4,
 		sway = 0.09,
 		labelColor = Color3.fromRGB(255, 120, 60),
+		smasher = {
+			sightRange = 40,
+			smashRange = 7,
+			chaseSpeed = 8, -- players run at 16, so you can always get away
+			windupSeconds = 0.9,
+			reach = 5,
+			hitRadius = 5.5,
+			sinkDepth = 3.3,
+			stuckSeconds = 3,
+			cooldownSeconds = 10,
+			restSeconds = 3,
+			-- "Metal Impact 3 (SFX)" by Pro Sound Effects, licensed for use on Roblox (Creator Store asset
+			-- 9116669896). Played lower and with echo on the client so it booms like an empty barrel.
+			bonkSound = "rbxassetid://9116669896",
+		},
 	},
 	{
 		id = "hejkal",

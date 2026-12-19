@@ -18,6 +18,7 @@ PROC = {  # procedural materials -> (dark, light, noise stretch) in sRGB 0..1
     "hide": ((0.12, 0.09, 0.08), (0.25, 0.2, 0.16), (14, 14, 14)),
     "bark": ((0.17, 0.16, 0.07), (0.45, 0.42, 0.22), (14, 14, 2.5)),
     "stin": ((0.03, 0.03, 0.05), (0.11, 0.11, 0.17), (6, 6, 6)),  # Můra's shadow
+    "wood": ((0.2, 0.11, 0.05), (0.45, 0.27, 0.13), (3, 3, 12)),  # Hromotluk's club
 }
 BODY_TRIS, PART_TRIS = 2600, 160
 def srgb(c):
@@ -120,6 +121,8 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
         for vv in bm.verts:
             k = nearest_bone(vv.co.copy()); votes[k] = votes.get(k, 0) + 1
         rigid = max(votes, key=votes.get)
+        if o.get("bone"):  # the build script pins a held prop to a bone (Hromotluk's club: lowerArmR)
+            rigid = [b["name"] for b in BONES].index(o["bone"])
     for vv in bm.verts:
         p = vv.co
         V.append((p.x, p.y, p.z))
