@@ -64,6 +64,8 @@ end
 -- Toilet flush by Pro Sound Effects, licensed for use on Roblox (Creator Store asset 9126104501).
 local FLUSH_SOUND = "rbxassetid://9126104501"
 local MOUTH_OPEN_SECONDS = 2
+local FOLLOW_RATE = 10 -- how fast a creature's look catches up with its server position (1/s)
+local SNAP_DISTANCE = 30 -- studs: farther than this, jump there at once
 
 type Mouth = { part: BasePart, eater: CreatureConfig.Eater, flush: Sound }
 local mouths: { [Model]: Mouth } = {}
@@ -247,6 +249,10 @@ local function attach(model: Model)
 	folder.Parent = model
 
 	local lastPosition = root.Position
+	-- The server moves the root in network steps (about 20 a second, never in between), so following it
+	-- directly made a fast flyer judder ("pořád se to za letu klepe", MD 2026-12-19). The look eases
+	-- toward the root instead and only jumps when the root teleports.
+	local shown = root.CFrame
 	local connection: RBXScriptConnection? = nil
 	connection = RunService.RenderStepped:Connect(function(dt: number)
 		if not root.Parent or not folder.Parent then
@@ -257,7 +263,13 @@ local function attach(model: Model)
 			mouths[model] = nil
 			return
 		end
-		local cf = root.CFrame
+		local target = root.CFrame
+		if (target.Position - shown.Position).Magnitude > SNAP_DISTANCE then
+			shown = target
+		else
+			shown = shown:Lerp(target, 1 - math.exp(-dt * FOLLOW_RATE))
+		end
+		local cf = shown
 		local poses: { CFrame } = {}
 		if rig then
 			local flat = (cf.Position - lastPosition) * Vector3.new(1, 0, 1)
