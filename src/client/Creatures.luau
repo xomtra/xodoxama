@@ -9,6 +9,7 @@ local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -291,8 +292,14 @@ local function onGulp(model: Model, victim: Player)
 	end
 	local open = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	TweenService:Create(mouth.part, open, { Size = mouth.eater.mouthOpen }):Play()
-	mouth.flush.TimePosition = 0
-	mouth.flush:Play() -- the whole flush plays (MD wants it to finish, not cut halfway)
+	if victim == Players.LocalPlayer then
+		-- The eaten player is sent home a second later, far from Hejkal, where his positional
+		-- flush can't be heard any more. They hear the whole flush in their ears instead.
+		SoundService:PlayLocalSound(mouth.flush)
+	else
+		mouth.flush.TimePosition = 0
+		mouth.flush:Play() -- the whole flush plays (MD wants it to finish, not cut halfway)
+	end
 	task.delay(MOUTH_OPEN_SECONDS, function()
 		TweenService:Create(mouth.part, TweenInfo.new(0.4), { Size = mouth.eater.mouthClosed }):Play()
 	end)
