@@ -156,7 +156,7 @@ function CreatureRig.attach(prepared: Prepared, part: MeshPart, gait: string?): 
 		mode = "cpu"
 	end
 
-	local phase, walk, clock, sinceCpu = 0, 0, 0, math.huge
+	local phase, walk, clock, sinceCpu, beat = 0, 0, 0, math.huge, 0
 	local rig: Rig = {
 		mode = mode,
 		poses = table.create(#bones, CFrame.identity),
@@ -183,9 +183,17 @@ function CreatureRig.attach(prepared: Prepared, part: MeshPart, gait: string?): 
 		clock += dt
 		local speed = if dt > 0 then moved / dt else 0
 		-- Ease in and out of walking so starting and stopping don't snap.
-		walk += (Gait.walkAmount(speed, walkSpeed) - walk) * math.min(1, dt * 6)
+		-- A flyer's speed comes in uneven network steps, so it eases more slowly.
+		local ease = if gait == "fly" then 1.5 else 6
+		walk += (Gait.walkAmount(speed, walkSpeed) - walk) * math.min(1, dt * ease)
 		phase = Gait.advance(phase, moved, data.size.Y)
-		local pose = if gait == "fly" then Gait.fly(clock, walk) else Gait.pose(phase, walk, clock)
+		local pose
+		if gait == "fly" then
+			beat = Gait.flyBeat(beat, dt, walk)
+			pose = Gait.fly(beat, clock, walk)
+		else
+			pose = Gait.pose(phase, walk, clock)
+		end
 		local poses = CreatureRig.solve(bones, pose)
 		rig.poses = poses
 		if rig.mode == "bones" then

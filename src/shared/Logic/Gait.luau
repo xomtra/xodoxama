@@ -48,9 +48,10 @@ Gait.LEG_DANGLE = 0.22
 -- Flight of a flyer (Můra, MD 2026-12-19: "aby se za letu hýbal"): the strands spread to the sides
 -- beat slowly like wings (flail + = up), the mane over the back ripples a moment later and the
 -- dangling legs sway. t: seconds; effort: 0 hovering .. 1 cruising, a bit more when swooping
--- (beats faster and wider).
-function Gait.fly(t: number, effort: number): Pose
-	local beat = t * (3 + 2 * effort)
+-- (beats faster and wider). beat: wing-beat angle from Gait.flyBeat, which must be summed up step by
+-- step: multiplying the whole elapsed time by a changing rate made the wings jump back and forth
+-- ("moc rychle se chvěje", MD 2026-12-19).
+function Gait.fly(beat: number, t: number, effort: number): Pose
 	local pose: Pose = {}
 	for _, side in SIDES do
 		local lag = if side.sign > 0 then 0 else 1.1
@@ -63,6 +64,11 @@ function Gait.fly(t: number, effort: number): Pose
 		pose["lowerLeg" .. side.name] = { swing = -0.15 - 0.12 * math.sin(t * 1.6 + 0.8 + lag), flail = 0 }
 	end
 	return pose
+end
+
+-- Advance the wing-beat angle by one frame: faster beats when hurrying.
+function Gait.flyBeat(beat: number, dt: number, effort: number): number
+	return (beat + dt * (3 + 2 * math.clamp(effort, 0, 1.3))) % (2 * math.pi)
 end
 
 -- How much walking to show for a ground speed, given the creature's normal walk speed.
