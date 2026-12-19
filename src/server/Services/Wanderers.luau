@@ -3,7 +3,9 @@
 -- anchored "Root" box per creature; every client builds the smooth mesh itself and glues it to the
 -- root (client/Creatures.luau), because meshes made at runtime don't replicate. They avoid bases
 -- and arena pits. An "eater" (Hejkal) walks up to a nearby player, opens its mouth, a toilet
--- flushes and the player pops back at their base. Cartoon only: nothing is lost (Moderate 9+).
+-- flushes and the player pops back at their base. A "spitter" (Stínožrout) walks toward a player,
+-- rears back and lobs a giant glob of goo at them (Spitting.luau). Cartoon only: nothing is lost
+-- (Moderate 9+).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,11 +13,13 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
+local Spit = require(Shared.Logic.Spit)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 local Net = require(script.Parent.Parent.Net)
 local World = require(script.Parent.World)
 local Roam = require(script.Parent.Roam)
 local Bases = require(script.Parent.Bases)
+local Spitting = require(script.Parent.Spitting)
 
 local Wanderers = {}
 
@@ -40,6 +44,9 @@ type Walker = {
 	gait: number,
 	prey: Player?,
 	lastGulp: { [Player]: number },
+	spitter: CreatureConfig.Spitter?,
+	windupAt: number, -- when the current spit wind-up started (-inf = none)
+	nextSpit: number, -- no spit before this time
 }
 
 local function sendHome(player: Player)
@@ -55,19 +62,19 @@ local function sendHome(player: Player)
 	end
 end
 
--- Closest player in sight who is outside safe zones and not just eaten.
+-- Closest player in sight who is outside safe zones and not just eaten (or spat at).
 local function findPrey(w: Walker, zones: { Roam.Zone }, now: number): Player?
-	local eater = w.eater
-	if not eater then
+	local hunter = w.eater or w.spitter
+	if not hunter then
 		return nil
 	end
-	local best, bestDistance = nil, eater.sightRange
+	local best, bestDistance = nil, hunter.sightRange
 	for _, p in Players:GetPlayers() do
 		local r = Roam.rootOf(p)
 		if
 			r
 			and not Roam.inZone(zones, r.Position)
-			and now - (w.lastGulp[p] or -math.huge) > eater.cooldownSeconds
+			and now - (w.lastGulp[p] or -math.huge) > hunter.cooldownSeconds
 		then
 			local d = (Roam.flat(r.Position) - Roam.flat(w.position)).Magnitude
 			if d < bestDistance then
@@ -125,6 +132,9 @@ function Wanderers.start()
 			gait = 0,
 			prey = nil,
 			lastGulp = {},
+			spitter = creature.spitter,
+			windupAt = -math.huge,
+			nextSpit = 0,
 		})
 	end
 
@@ -148,7 +158,48 @@ function Wanderers.start()
 		for _, w in walkers do
 			local speed = 0
 			local eater = w.eater
-			if now >= w.pausedUntil then
+			local spitter = w.spitter
+			if spitter and now >= w.pausedUntil and now >= w.nextSpit then
+				if look and not w.prey then
+					w.prey = findPrey(w, zones, now)
+				end
+				local preyRoot = w.prey and Roam.rootOf(w.prey)
+				if w.prey and preyRoot and not Roam.inZone(zones, preyRoot.Position) then
+					local victim = w.prey :: Player
+					local distance = (Roam.flat(preyRoot.Position) - Roam.flat(w.position)).Magnitude
+					if distance > spitter.sightRange * 1.5 then
+						w.prey = nil -- got away
+					elseif distance <= spitter.spitRange then
+						-- Stop, face the player, rear back, then spit at where they stand right now.
+						-- The glob flies there; a player who keeps moving can dodge it.
+						w.prey = nil
+						w.lastGulp[victim] = now
+						w.windupAt = now
+						w.pausedUntil = now + spitter.windupSeconds + Spit.RECOVER_SECONDS + 0.3
+						w.nextSpit = now + spitter.restSeconds
+						local toward = Roam.flat(preyRoot.Position - w.position)
+						if toward.Magnitude > 0.1 then
+							w.facing = toward.Unit
+						end
+						local lastSeen = preyRoot.Position
+						task.delay(spitter.windupSeconds, function()
+							-- Aim where the player stands when the glob leaves the mouth.
+							local root = Roam.rootOf(victim)
+							local aim = if root then root.Position else lastSeen
+							local ground = Vector3.new(aim.X, Roam.groundY(aim, folder), aim.Z)
+							local centre = w.root.Position
+							local mouth = CFrame.lookAt(centre, centre + w.facing) * spitter.mouthOffset
+							Spitting.lob(spitter, mouth, ground, folder)
+						end)
+					else
+						w.position, w.facing, speed =
+							Roam.step(w.position, w.facing, preyRoot.Position, spitter.chaseSpeed, dt)
+					end
+				else
+					w.prey = nil
+				end
+			end
+			if now >= w.pausedUntil and not (spitter and w.prey) then
 				if eater and look and not w.prey then
 					w.prey = findPrey(w, zones, now)
 				end
@@ -194,7 +245,8 @@ function Wanderers.start()
 			end
 			local y = Roam.groundY(w.position, folder) + w.halfHeight + bob
 			local at = Vector3.new(w.position.X, y, w.position.Z)
-			w.root.CFrame = CFrame.lookAt(at, at + w.facing) * CFrame.Angles(0, 0, lean)
+			local pitch = if spitter then Spit.pitch(now - w.windupAt, spitter.windupSeconds) else 0
+			w.root.CFrame = CFrame.lookAt(at, at + w.facing) * CFrame.Angles(pitch, 0, lean)
 		end
 	end)
 end
