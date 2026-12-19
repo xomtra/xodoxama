@@ -15,6 +15,7 @@ local Carried = {}
 
 local HOLD_BELOW_CLAWS = 3 -- same as server/Services/Flyers.luau
 local GRUNT_GAP_MIN, GRUNT_GAP_MAX = 6, 14 -- seconds between grunts
+local CARRY_GAP_MIN, CARRY_GAP_MAX = 1.2, 2.5 -- grunts more while carrying someone
 
 local function carrierOf(model: Instance): CreatureConfig.Carrier?
 	local id = model:GetAttribute("Creature")
@@ -27,6 +28,7 @@ local function carrierOf(model: Instance): CreatureConfig.Carrier?
 end
 
 local grunts: { [Model]: Sound } = {}
+local carrying: { [Model]: boolean } = {}
 
 local function addGrunt(model: Model)
 	local carrier = carrierOf(model)
@@ -45,7 +47,11 @@ local function addGrunt(model: Model)
 	local rng = Random.new()
 	task.spawn(function()
 		while model.Parent do
-			task.wait(rng:NextNumber(GRUNT_GAP_MIN, GRUNT_GAP_MAX))
+			if carrying[model] then
+				task.wait(rng:NextNumber(CARRY_GAP_MIN, CARRY_GAP_MAX))
+			else
+				task.wait(rng:NextNumber(GRUNT_GAP_MIN, GRUNT_GAP_MAX))
+			end
 			grunt.PlaybackSpeed = rng:NextNumber(0.85, 1.1)
 			grunt:Play()
 		end
@@ -71,6 +77,7 @@ local function onCarry(model: Model, victim: Player, hold: boolean)
 	if typeof(model) ~= "Instance" then
 		return
 	end
+	carrying[model] = if hold then true else nil
 	local grunt = grunts[model]
 	if hold and grunt then
 		grunt.PlaybackSpeed = 0.8
