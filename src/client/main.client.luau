@@ -23,6 +23,8 @@ local Splat = require(script.Parent.Splat)
 task.spawn(Splat.start)
 local Bonk = require(script.Parent.Bonk)
 task.spawn(Bonk.start)
+local Train = require(script.Parent.Train)
+task.spawn(Train.start)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
