@@ -19,8 +19,10 @@ PROC = {  # procedural materials -> (dark, light, noise stretch) in sRGB 0..1
     "bark": ((0.17, 0.16, 0.07), (0.45, 0.42, 0.22), (14, 14, 2.5)),
     "stin": ((0.03, 0.03, 0.05), (0.11, 0.11, 0.17), (6, 6, 6)),  # Můra's shadow
     "wood": ((0.2, 0.11, 0.05), (0.45, 0.27, 0.13), (3, 3, 12)),  # Hromotluk's club
+    "fur": ((0.42, 0.17, 0.05), (0.66, 0.32, 0.12), (18, 18, 6)),  # the dog's shaggy coat
 }
 BODY_TRIS, PART_TRIS = 2600, 160
+BODIES = ("Creature", "Brute", "Hejkal", "Pes", "Kocka")  # the Skin-modifier body object of each build script
 def srgb(c):
     return tuple(max(0.0, min(1.0, x)) ** (1 / 2.2) for x in c[:3])
 def base_color(m):
@@ -42,6 +44,12 @@ def skeleton():
     bones = [{"name": "body", "pivot": list(order[raw["pelvis"]][0])}]
     def bone_of(joint):
         n = joints[joint]
+        if n == "tail":  # one bone for the whole tail, wagged from its root (pes.py, kocka.py)
+            for i, b in enumerate(bones):
+                if b["name"] == "tail":
+                    return i
+            bones.append({"name": "tail", "pivot": list(order[joint][0])})
+            return len(bones) - 1
         for prefix, kind in kinds:
             if n.startswith(prefix) and n[-1] in "LR" and n[len(prefix):-1] == "":
                 name = kind + n[-1]
@@ -106,7 +114,7 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
             continue
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     me.transform(o.matrix_world)
-    target = BODY_TRIS if o.name in ("Creature", "Brute", "Hejkal") else PART_TRIS
+    target = BODY_TRIS if o.name in BODIES else PART_TRIS
     tmp = bpy.data.objects.new("tmp", me)
     scene.collection.objects.link(tmp)
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
@@ -115,7 +123,7 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
         me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces)
     base = len(V)
-    body_part = o.name in ("Creature", "Brute", "Hejkal")
+    body_part = o.name in BODIES
     if not body_part:  # a stuck-on part (spike, cuff, beard strand) moves whole with the bone most of it is on
         votes = {}
         for vv in bm.verts:

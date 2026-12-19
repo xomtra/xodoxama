@@ -7,6 +7,8 @@ local Meshes: { [string]: MeshTypes.MeshData } = {
 	HromotlukMesh = require(script.Parent.HromotlukMesh),
 	HejkalMesh = require(script.Parent.HejkalMesh),
 	MuraMesh = require(script.Parent.MuraMesh),
+	PesMesh = require(script.Parent.PesMesh),
+	KockaMesh = require(script.Parent.KockaMesh),
 }
 
 return Meshes

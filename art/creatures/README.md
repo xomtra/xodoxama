@@ -24,7 +24,11 @@ To check a pose without the game: `python preview_pose.py /tmp/hejkal.json /tmp/
 matplotlib) draws the creature from the side and the front in four moments of the walk. The walk itself
 is `src/shared/Logic/Gait.luau`; the client side is `src/client/CreatureRig.luau`.
 
-Scales used: Stínožrout 3.6, Hromotluk 3.2, Hejkal 3.0, Můra 3.2 (studs per Blender unit).
+Scales used: Stínožrout 3.6, Hromotluk 3.2, Hejkal 3.0, Můra 3.2, Pes 3.0, Kočka 3.0 (studs per Blender unit).
+
+`pes.py` and `kocka.py` (the dog and the cat, MD's own drawing) render their preview on a sunny meadow
+with black outlines from `meadow.py`: `python -I pes.py -- out.png`. A joint named exactly `tail`
+becomes one `tail` bone for the whole tail, which `Gait.pose` wags side to side.
 
 `mura.py` (Můra, the flyer) also renders the presentation images on its own:
 `python mura.py -- let out.png [model.glb]` or `-- nese out.png` (holding a blocky player). Run by

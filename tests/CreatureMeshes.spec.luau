@@ -17,7 +17,7 @@ local function field(text: string, name: string): { number }
 end
 
 T.describe("Creature meshes", function()
-	for _, name in { "StinozroutMesh", "HromotlukMesh", "HejkalMesh", "MuraMesh" } do
+	for _, name in { "StinozroutMesh", "HromotlukMesh", "HejkalMesh", "MuraMesh", "PesMesh", "KockaMesh" } do
 		local text = fs.readFile(`{DIR}/{name}.luau`)
 		local verts = field(text, "verts")
 		local colors = field(text, "colors")
@@ -53,6 +53,11 @@ T.describe("Creature meshes", function()
 				T.expect(string.find(text, `name = "{bone}"`, 1, true) ~= nil).toBe(true)
 			end
 		end)
+		if name == "PesMesh" or name == "KockaMesh" then
+			T.it(`{name} has a tail that wags`, function()
+				T.expect(string.find(text, `name = "tail"`, 1, true) ~= nil).toBe(true)
+			end)
+		end
 		T.it(`{name} skins every vertex to existing bones`, function()
 			T.expect(#skin).toBe(vertexCount * 3)
 			local ok = true
