@@ -17,6 +17,7 @@ local Text = require(Shared.Text)
 local PlayerData = require(script.Parent.Data.PlayerData)
 local Net = require(script.Parent.Net)
 local World = require(script.Parent.Services.World)
+local Scenery = require(script.Parent.Services.Scenery)
 local Bases = require(script.Parent.Services.Bases)
 local Arena = require(script.Parent.Services.Arena)
 local Wanderers = require(script.Parent.Services.Wanderers)
@@ -24,6 +25,8 @@ local Flyers = require(script.Parent.Services.Flyers)
 local Hearts = require(script.Parent.Services.Hearts)
 
 World.ensure(GameConfig.BASE_COUNT, GameConfig.SLOTS_PER_BASE)
+-- The landscape around (Čerčany) is only a backdrop; build it alongside, never hold up the game.
+task.spawn(Scenery.ensure)
 -- Šumák and Bručilka are out of the game for now (MD 2026-12-18); their code stays for later.
 Wanderers.start()
 Flyers.start()
