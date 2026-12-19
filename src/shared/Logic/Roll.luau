@@ -27,7 +27,7 @@ function Roll.phase(since: number, t: Timing): (number, number, boolean)
 	end
 	if since < t.inflateSeconds then
 		local u = since / t.inflateSeconds
-		return 1 - (1 - u) * (1 - u), 0, false -- puffs up fast, then slows
+		return u * u * (3 - 2 * u), 0, false -- smoothly: starts slow, swells, settles
 	end
 	local rolled = (since - t.inflateSeconds) * t.rollSpeed
 	if rolled < t.rollDistance then
@@ -35,7 +35,8 @@ function Roll.phase(since: number, t: Timing): (number, number, boolean)
 	end
 	local after = since - t.inflateSeconds - t.rollDistance / t.rollSpeed
 	if after < t.deflateSeconds then
-		return 1 - after / t.deflateSeconds, t.rollDistance, false
+		local u = after / t.deflateSeconds
+		return 1 - u * u * (3 - 2 * u), t.rollDistance, false
 	end
 	return 0, t.rollDistance, false
 end
@@ -43,6 +44,15 @@ end
 -- Ball diameter for a growth `grow` (0..1) toward the full `size`.
 function Roll.size(grow: number, size: number): number
 	return Roll.START_SIZE + (size - Roll.START_SIZE) * math.clamp(grow, 0, 1)
+end
+
+Roll.HIDE_CAT = 0.35 -- once the ball has grown this far (0..1) it covers the cat, so she is hidden
+
+-- Height of the ball's centre above the ground: it swells out of the cat's tummy (`tummy` studs up)
+-- and sinks to rest on the ground as it grows.
+function Roll.centerHeight(grow: number, size: number, tummy: number): number
+	local g = math.clamp(grow, 0, 1)
+	return tummy + (Roll.size(g, size) / 2 - tummy) * g
 end
 
 -- How far the ball has turned (radians) after rolling `distance` studs: it rolls, it doesn't slide.

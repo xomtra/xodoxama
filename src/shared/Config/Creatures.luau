@@ -107,6 +107,8 @@ export type Roller = {
 	flatSeconds: number,
 	cooldownSeconds: number, -- per player
 	restSeconds: number, -- between any two rolls
+	tummy: number, -- studs above the ground where the ball swells out of her
+	hissSound: string?, -- plays while she puffs up (MD 2026-12-19: "at syci"); nil = silent
 }
 
 -- A sound the creature makes now and then while it roams: the dog barks, the cat meows
@@ -196,7 +198,7 @@ local Creatures: { Creature } = {
 			sightRange = 45,
 			rollRange = 24,
 			chaseSpeed = 8, -- players run at 16, so you can always get away
-			inflateSeconds = 0.8,
+			inflateSeconds = 1.5, -- slow and smooth (MD 2026-12-19: "pekne plynule")
 			ballSize = 11,
 			rollSpeed = 20,
 			rollDistance = 40,
@@ -204,6 +206,10 @@ local Creatures: { Creature } = {
 			flatSeconds = 3,
 			cooldownSeconds = 12,
 			restSeconds = 4,
+			tummy = 3.5,
+			-- "Air Fingers Short Swooshing Bursts Sucking 2 (SFX)" by Pro Sound Effects, licensed for use on
+			-- Roblox (asset 9113067659): a hissing build-up that swells. Picked by its description, not heard yet.
+			hissSound = "rbxassetid://9113067659",
 		},
 		voice = {
 			-- "cat-meow short" (Creator Store asset 134699420140804, public sound effect). Pro Sound

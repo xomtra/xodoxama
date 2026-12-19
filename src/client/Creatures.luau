@@ -16,7 +16,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
 local CreatureRig = require(script.Parent.CreatureRig)
+local CatBall = require(script.Parent.CatBall)
 local Gait = require(Shared.Logic.Gait)
+local Roll = require(Shared.Logic.Roll)
 local MeshTypes = require(Shared.Visuals.Creatures.MeshTypes)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 
@@ -269,7 +271,10 @@ local function attach(model: Model)
 		p.part.Parent = folder
 	end
 	folder.Parent = model
-
+	-- The cat puffs up into a giant ball (client/CatBall.luau): first she swells, then the ball
+	-- covers her and she is hidden until it shrinks back.
+	local ball = if creature.roller then CatBall.new(folder, creature.roller) else nil
+	local swell = -1
 	local lastPosition = root.Position
 	-- The server moves the root in network steps (about 20 a second, never in between), so following it
 	-- directly made a fast flyer judder ("pořád se to za letu klepe", MD 2026-12-19). The look eases
@@ -301,8 +306,16 @@ local function attach(model: Model)
 			poses = rig.poses
 		end
 		lastPosition = cf.Position
-		-- While the cat is a giant ball (server parts, Wanderers.luau) her own look is hidden.
-		local hidden = if root:GetAttribute("Rolling") then 1 else 0
+		local grow = if ball then ball.step(root, cf.Position.Y - data.size.Y / 2) else 0
+		local hidden = if grow >= Roll.HIDE_CAT then 1 else 0
+		if mesh then
+			-- Swells up round and fat before the ball covers her.
+			local k = if hidden == 1 then 0 else math.clamp(grow / Roll.HIDE_CAT, 0, 1)
+			if k ~= swell then
+				swell = k
+				mesh.Size = data.size * Vector3.new(1 + 1.4 * k, 1 + 0.1 * k, 1 + 1.4 * k)
+			end
+		end
 		for _, p in parts do
 			local pose = if p.bone then poses[p.bone] else nil
 			p.part.CFrame = if pose then cf * pose * p.offset else cf * p.offset
