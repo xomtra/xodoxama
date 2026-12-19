@@ -127,7 +127,7 @@ local function shake(strength: number)
 	end)
 end
 
-local function bonkText()
+local function bonkText(word: string)
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
 		return
@@ -141,7 +141,7 @@ local function bonkText()
 	label.Position = UDim2.fromScale(0.5, 0.3)
 	label.Size = UDim2.fromScale(0, 0)
 	label.BackgroundTransparency = 1
-	label.Text = "BONK!"
+	label.Text = word
 	label.TextScaled = true
 	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = Color3.fromRGB(255, 220, 70)
@@ -160,14 +160,15 @@ local function bonkText()
 	Debris:AddItem(gui, 2)
 end
 
-local function onBonk(at: Vector3, radius: number, bonked: { Player }, soundId: string)
+-- word: what the hit player sees pop up ("BONK!" for Hromotluk's club, "PLACK!" for the dog's stomp).
+local function onBonk(at: Vector3, radius: number, bonked: { Player }, soundId: string, word: string?)
 	if typeof(at) ~= "Vector3" or typeof(radius) ~= "number" or typeof(bonked) ~= "table" then
 		return
 	end
 	dust(at, radius, if typeof(soundId) == "string" then soundId else "")
 	local me = table.find(bonked, Players.LocalPlayer) ~= nil
 	if me then
-		bonkText()
+		bonkText(if typeof(word) == "string" and #word > 0 and #word <= 12 then word else "BONK!")
 		shake(0.6)
 		return
 	end

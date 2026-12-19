@@ -21,7 +21,7 @@ local DIRT = Color3.fromRGB(92, 64, 40)
 local DIRT_DARK = Color3.fromRGB(52, 36, 22)
 local MAX_SINK = 7 -- studs; a jumping player goes in deeper, but never out of sight
 
--- server -> client only: (where the club landed, hit radius, { bonked players }, sound id or "")
+-- server -> client only: (where it landed, hit radius, { hit players }, sound id or "", word or nil)
 local bonk = Net.event("Bonk")
 
 -- Each new bonk gets a token, so an older one ending does not pull a newer one out early.
@@ -161,7 +161,13 @@ function Smashing.slam(smasher: CreatureConfig.Smasher, at: Vector3, parent: Ins
 			end
 		end
 	end
-	bonk:FireAllClients(at, smasher.hitRadius, bonked, smasher.bonkSound or "")
+	Smashing.announce(at, smasher.hitRadius, bonked, smasher.bonkSound or "", nil)
+end
+
+-- Tells every client to throw dust and shake the camera at `at`; the hit players also see `word`
+-- ("BONK!" when nil). Also used by the dog's stomp (Squashing.luau).
+function Smashing.announce(at: Vector3, radius: number, hit: { Player }, soundId: string, word: string?)
+	bonk:FireAllClients(at, radius, hit, soundId, word)
 end
 
 return Smashing

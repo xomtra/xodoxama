@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
 local CreatureRig = require(script.Parent.CreatureRig)
+local Gait = require(Shared.Logic.Gait)
 local MeshTypes = require(Shared.Visuals.Creatures.MeshTypes)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 
@@ -241,8 +242,29 @@ local function attach(model: Model)
 		flush.Parent = mouth
 		mouths[model] = { part = mouth, eater = eater, flush = flush }
 	end
+	-- The dog's tongue: sticks out of the mouth, pants and goes back in (Gait.tongue).
+	local tongue = creature.tongue
+	local tonguePart: BasePart? = nil
+	local tongueShift = math.random() * Gait.TONGUE_CYCLE
+	if tongue then
+		local t = Instance.new("Part")
+		t.Name = "Tongue"
+		t.Size = Vector3.new(tongue.width, 0.15, 0.1)
+		t.Color = tongue.color
+		t.Material = Enum.Material.SmoothPlastic
+		t.Transparency = 1
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType = Enum.MeshType.Sphere
+		shape.Parent = t
+		settle(t)
+		t.CastShadow = false
+		tonguePart = t
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LocalLook"
+	if tonguePart then
+		tonguePart.Parent = folder
+	end
 	for _, p in parts do
 		p.part.Parent = folder
 	end
@@ -283,7 +305,40 @@ local function attach(model: Model)
 			local pose = if p.bone then poses[p.bone] else nil
 			p.part.CFrame = if pose then cf * pose * p.offset else cf * p.offset
 		end
+		if tongue and tonguePart then
+			local out = Gait.tongue(os.clock(), tongueShift)
+			local length = tongue.length * out
+			tonguePart.Transparency = if out < 0.05 then 1 else 0
+			tonguePart.Size = Vector3.new(tongue.width, 0.15, math.max(length, 0.1))
+			-- From the mouth, pointing forward and down; half the length out so it grows from the root.
+			tonguePart.CFrame = cf
+				* (poses[1] or CFrame.identity)
+				* CFrame.new(tongue.offset)
+				* CFrame.Angles(-tongue.droop, 0, 0)
+				* CFrame.new(0, 0, -length / 2)
+		end
 	end)
+	-- The dog barks and the cat meows now and then (Config/Creatures `voice`).
+	local voice = creature.voice
+	if voice and voice.sound then
+		local call = Instance.new("Sound")
+		call.Name = "Voice"
+		call.SoundId = voice.sound
+		call.Volume = voice.volume
+		call.RollOffMinDistance = 10
+		call.RollOffMaxDistance = 100
+		call.Parent = body
+		task.spawn(function()
+			local rng = Random.new()
+			while folder.Parent do
+				task.wait(rng:NextNumber(voice.gapMin, voice.gapMax))
+				if folder.Parent then
+					call.PlaybackSpeed = rng:NextNumber(0.9, 1.1)
+					call:Play()
+				end
+			end
+		end)
+	end
 end
 
 local function safeAttach(model: Model)

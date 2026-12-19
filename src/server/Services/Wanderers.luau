@@ -6,6 +6,8 @@
 -- flushes and the player pops back at their base. A "spitter" (Stínožrout) walks toward a player,
 -- rears back and lobs a giant glob of goo at them (Spitting.luau). A "smasher" (Hromotluk) walks
 -- toward a player, lifts his giant club and bonks them into the ground like a peg (Smashing.luau).
+-- A "stomper" (Pes, the dog) walks toward a player, jumps up and stomps them flat as a pancake
+-- (Squashing.luau).
 -- Cartoon only: nothing is lost (Moderate 9+).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
 local Spit = require(Shared.Logic.Spit)
 local Smash = require(Shared.Logic.Smash)
+local Stomp = require(Shared.Logic.Stomp)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 local Net = require(script.Parent.Parent.Net)
 local World = require(script.Parent.World)
@@ -23,6 +26,7 @@ local Roam = require(script.Parent.Roam)
 local Bases = require(script.Parent.Bases)
 local Spitting = require(script.Parent.Spitting)
 local Smashing = require(script.Parent.Smashing)
+local Squashing = require(script.Parent.Squashing)
 
 local Wanderers = {}
 
@@ -49,6 +53,7 @@ type Walker = {
 	lastGulp: { [Player]: number },
 	spitter: CreatureConfig.Spitter?,
 	smasher: CreatureConfig.Smasher?,
+	stomper: CreatureConfig.Stomper?,
 	windupAt: number, -- when the current spit or club lift started (-inf = none)
 	nextSpit: number, -- no spit or smash before this time
 }
@@ -68,7 +73,7 @@ end
 
 -- Closest player in sight who is outside safe zones and not just eaten (or spat at, or bonked).
 local function findPrey(w: Walker, zones: { Roam.Zone }, now: number): Player?
-	local hunter = w.eater or w.spitter or w.smasher
+	local hunter = w.eater or w.spitter or w.smasher or w.stomper
 	if not hunter then
 		return nil
 	end
@@ -138,6 +143,7 @@ function Wanderers.start()
 			lastGulp = {},
 			spitter = creature.spitter,
 			smasher = creature.smasher,
+			stomper = creature.stomper,
 			windupAt = -math.huge,
 			nextSpit = 0,
 		})
@@ -165,9 +171,14 @@ function Wanderers.start()
 			local eater = w.eater
 			local spitter = w.spitter
 			local smasher = w.smasher
-			-- Spitters and smashers both chase a player, stop at a distance, wind up and strike.
-			local striker = spitter or smasher
-			local strikeRange = if spitter then spitter.spitRange elseif smasher then smasher.smashRange else 0
+			local stomper = w.stomper
+			-- Spitters, smashers and stompers all chase a player, stop at a distance, wind up and strike.
+			local striker = spitter or smasher or stomper
+			local strikeRange = if spitter
+				then spitter.spitRange
+				elseif smasher then smasher.smashRange
+				elseif stomper then stomper.stompRange
+				else 0
 			if striker and now >= w.pausedUntil and now >= w.nextSpit then
 				if look and not w.prey then
 					w.prey = findPrey(w, zones, now)
@@ -198,6 +209,30 @@ function Wanderers.start()
 							Smashing.slam(
 								smasher,
 								Vector3.new(spot.X, Roam.groundY(spot, folder), spot.Z),
+								folder
+							)
+						end)
+					elseif distance <= strikeRange and stomper then
+						-- Stop, face the player, crouch and jump, then land on the spot in front. The feet
+						-- land where they stood; a player who keeps running gets away.
+						w.prey = nil
+						w.lastGulp[victim] = now
+						w.windupAt = now
+						w.pausedUntil = now
+							+ Stomp.impactAfter(stomper.windupSeconds)
+							+ Stomp.RECOVER_SECONDS
+							+ 0.3
+						w.nextSpit = now + stomper.restSeconds
+						local toward = Roam.flat(preyRoot.Position - w.position)
+						if toward.Magnitude > 0.1 then
+							w.facing = toward.Unit
+						end
+						task.delay(Stomp.impactAfter(stomper.windupSeconds), function()
+							local spot = w.position + w.facing * stomper.reach
+							Squashing.stomp(
+								stomper,
+								Vector3.new(spot.X, Roam.groundY(spot, folder), spot.Z),
+								w.facing,
 								folder
 							)
 						end)
@@ -275,12 +310,16 @@ function Wanderers.start()
 			else
 				bob = math.sin(now * 1.5) * 0.08
 			end
-			local y = Roam.groundY(w.position, folder) + w.halfHeight + bob
-			local at = Vector3.new(w.position.X, y, w.position.Z)
+			local hop = 0
 			local pitch = if spitter
 				then Spit.pitch(now - w.windupAt, spitter.windupSeconds)
 				elseif smasher then Smash.pitch(now - w.windupAt, smasher.windupSeconds)
 				else 0
+			if stomper then
+				hop, pitch = Stomp.hop(now - w.windupAt, stomper.windupSeconds, stomper.hopHeight)
+			end
+			local y = Roam.groundY(w.position, folder) + w.halfHeight + bob + hop
+			local at = Vector3.new(w.position.X, y, w.position.Z)
 			w.root.CFrame = CFrame.lookAt(at, at + w.facing) * CFrame.Angles(pitch, 0, lean)
 		end
 	end)

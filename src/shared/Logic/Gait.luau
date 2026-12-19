@@ -5,7 +5,8 @@
 -- flail: radians outward, away from the body (arms only): the "waving arms" (MD 2026-12-19).
 local Gait = {}
 
-export type Joint = { swing: number, flail: number }
+-- wag: radians around the up axis, for a tail (+ = toward the creature's left).
+export type Joint = { swing: number, flail: number, wag: number? }
 export type Pose = { [string]: Joint }
 
 Gait.LEG_SWING = 0.55
@@ -15,6 +16,8 @@ Gait.ARM_FLAIL = 0.3
 Gait.ELBOW_REST = 0.3
 Gait.ELBOW_BEND = 0.4
 Gait.IDLE_ARM = 0.12
+Gait.TAIL_WAG = 0.45 -- radians each way (MD 2026-12-19: "kocka a pes at krouti ocasem")
+Gait.TAIL_RATE = 6 -- radians per second: about one wag a second
 
 local SIDES = { { name = "L", sign = 1 }, { name = "R", sign = -1 } }
 
@@ -38,7 +41,32 @@ function Gait.pose(phase: number, walk: number, t: number): Pose
 		pose["lowerArm" .. side.name] =
 			{ swing = Gait.ELBOW_REST + Gait.ELBOW_BEND * walk * math.max(0, -stride), flail = 0 }
 	end
+	-- A tail (the dog and the cat) wags all the time, a little wider while walking.
+	pose.tail = {
+		swing = 0,
+		flail = 0,
+		wag = Gait.TAIL_WAG * (0.8 + 0.2 * math.min(walk, 1)) * math.sin(t * Gait.TAIL_RATE),
+	}
 	return pose
+end
+
+Gait.TONGUE_CYCLE = 4 -- seconds: out, pant, back in, rest (MD 2026-12-19: "pes at vyplazuje a zatahuje jazyk")
+Gait.TONGUE_MOVE = 0.3 -- seconds to stick it out or pull it in
+Gait.TONGUE_OUT = 1.6 -- seconds it stays out
+
+-- How far the dog's tongue is out at time t: 0 in the mouth, 1 all the way out, panting a little
+-- while out. Repeats every TONGUE_CYCLE seconds; `offset` shifts the cycle so not all dogs pant together.
+function Gait.tongue(t: number, offset: number?): number
+	local u = (t + (offset or 0)) % Gait.TONGUE_CYCLE
+	local move, hold = Gait.TONGUE_MOVE, Gait.TONGUE_OUT
+	if u < move then
+		return u / move
+	elseif u < move + hold then
+		return 0.9 + 0.1 * math.cos((u - move) * 14) -- panting
+	elseif u < 2 * move + hold then
+		return 1 - (u - move - hold) / move
+	end
+	return 0
 end
 
 Gait.WING_BEAT = 0.55

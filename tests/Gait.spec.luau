@@ -73,4 +73,23 @@ T.describe("Gait", function()
 		local step = (nextBeat - beat) % (2 * math.pi)
 		T.expect(step > 0 and step < 0.1).toBe(true)
 	end)
+	T.it("the tail wags both ways and never stops", function()
+		local left, right = false, false
+		for t = 0, 2, 0.05 do
+			local wag = Gait.pose(0, 0, t).tail.wag or 0
+			left = left or wag > 0.2
+			right = right or wag < -0.2
+			T.expect(math.abs(wag) <= Gait.TAIL_WAG + 1e-9).toBe(true)
+		end
+		T.expect(left and right).toBe(true)
+	end)
+	T.it("the tongue goes out, pants and comes back in", function()
+		T.expect(Gait.tongue(0)).toBe(0)
+		T.expect(Gait.tongue(Gait.TONGUE_MOVE + 0.5) > 0.75).toBe(true)
+		T.expect(Gait.tongue(Gait.TONGUE_CYCLE - 0.1)).toBe(0)
+		for t = 0, 8, 0.01 do
+			local out = Gait.tongue(t, 0.3)
+			T.expect(out >= 0 and out <= 1).toBe(true)
+		end
+	end)
 end)

@@ -92,12 +92,14 @@ function CreatureRig.prepare(
 	}
 end
 
--- Swing about a joint: forward around the side (X) axis, then outward around the front (Z) axis.
+-- Swing about a joint: forward around the side (X) axis, then outward around the front (Z) axis,
+-- then (a tail) side to side around the up (Y) axis.
 local function around(bone: MeshTypes.Bone, joint: Gait.Joint): CFrame
 	local outward = if bone.pivot.X > 0 then 1 else -1
 	return CFrame.new(bone.pivot)
 		* CFrame.fromAxisAngle(Vector3.xAxis, joint.swing)
 		* CFrame.fromAxisAngle(Vector3.zAxis, joint.flail * outward)
+		* CFrame.fromAxisAngle(Vector3.yAxis, joint.wag or 0)
 		* CFrame.new(-bone.pivot)
 end
 
