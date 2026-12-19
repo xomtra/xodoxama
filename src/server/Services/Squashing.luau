@@ -1,6 +1,7 @@
 --!strict
 -- The dog (a "stomper", Config/Creatures) lands on a player and stomps them flat as a pancake
--- (MD 2026-12-19: "pejsek na postavu dupne a zadupne ji na placku"). The player's character is hidden
+-- (MD 2026-12-19: "pejsek na postavu dupne a zadupne ji na placku"), and the cat's giant ball rolls
+-- them flat ("prevalcovat postavu"). The player's character is hidden
 -- for a moment and a flat picture of their own avatar lies on the ground in its place; then they pop
 -- back up with a little hop. They can't walk or jump while flat. Nothing is lost (Moderate 9+).
 -- Everything here is ordinary server parts and the player's own character, so it works even when
@@ -71,7 +72,7 @@ local function pancake(
 	return p
 end
 
-local function flatten(player: Player, stomper: CreatureConfig.Stomper, away: Vector3, parent: Instance)
+local function flatten(player: Player, seconds: number, away: Vector3, parent: Instance)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -98,14 +99,8 @@ local function flatten(player: Player, stomper: CreatureConfig.Stomper, away: Ve
 	root.Anchored = true
 	setHidden(character, true)
 	local ground = Roam.groundY(root.Position, parent)
-	local flat = pancake(
-		player,
-		Vector3.new(root.Position.X, ground, root.Position.Z),
-		away,
-		parent,
-		stomper.flatSeconds
-	)
-	task.delay(stomper.flatSeconds, function()
+	local flat = pancake(player, Vector3.new(root.Position.X, ground, root.Position.Z), away, parent, seconds)
+	task.delay(seconds, function()
 		flat:Destroy()
 		if flatToken[player] ~= token then
 			return -- stomped again since, the newer stomp lets them up
@@ -140,12 +135,41 @@ function Squashing.stomp(stomper: CreatureConfig.Stomper, at: Vector3, facing: V
 			local d = root.Position - at
 			if Stomp.squashed(d.X, d.Y, d.Z, stomper.hitRadius) then
 				table.insert(squashed, player)
-				flatten(player, stomper, facing, parent)
+				flatten(player, stomper.flatSeconds, facing, parent)
 			end
 		end
 	end
-	-- The same dust, shake and big word as Hromotluk's club, without the barrel boom.
-	Smashing.announce(at, stomper.hitRadius, squashed, "", "PLACK!")
+	-- The same dust, shake, deep echoing sound and big word as Hromotluk's club.
+	Smashing.announce(at, stomper.hitRadius, squashed, stomper.stompSound or "", "PLACK!")
+end
+
+-- The cat's giant ball (a "roller", Config/Creatures) rolls over the ground; its bottom is at `at`.
+-- Squashes everyone within `radius` (flat) who isn't in `already` yet and adds them there, so one
+-- roll flattens each player once. Tells the clients only when somebody got flattened.
+function Squashing.rollOver(
+	at: Vector3,
+	radius: number,
+	facing: Vector3,
+	seconds: number,
+	already: { [Player]: boolean },
+	parent: Instance
+)
+	local zones = Roam.safeZones()
+	local squashed: { Player } = {}
+	for _, player in Players:GetPlayers() do
+		local root = Roam.rootOf(player)
+		if root and not already[player] and not Roam.inZone(zones, root.Position) then
+			local d = root.Position - at
+			if Stomp.squashed(d.X, d.Y, d.Z, radius) then
+				already[player] = true
+				table.insert(squashed, player)
+				flatten(player, seconds, facing, parent)
+			end
+		end
+	end
+	if #squashed > 0 then
+		Smashing.announce(at, radius, squashed, "", "PLACK!")
+	end
 end
 
 return Squashing

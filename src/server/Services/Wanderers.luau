@@ -7,7 +7,8 @@
 -- rears back and lobs a giant glob of goo at them (Spitting.luau). A "smasher" (Hromotluk) walks
 -- toward a player, lifts his giant club and bonks them into the ground like a peg (Smashing.luau).
 -- A "stomper" (Pes, the dog) walks toward a player, jumps up and stomps them flat as a pancake
--- (Squashing.luau).
+-- (Squashing.luau). A "roller" (Kočka, the cat) puffs up into a giant ball and rolls players flat
+-- (the ball itself is drawn by every client, client/CatBall.luau).
 -- Cartoon only: nothing is lost (Moderate 9+).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,7 @@ local CreatureConfig = require(Shared.Config.Creatures)
 local Spit = require(Shared.Logic.Spit)
 local Smash = require(Shared.Logic.Smash)
 local Stomp = require(Shared.Logic.Stomp)
+local Roll = require(Shared.Logic.Roll)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 local Net = require(script.Parent.Parent.Net)
 local World = require(script.Parent.World)
@@ -54,9 +56,27 @@ type Walker = {
 	spitter: CreatureConfig.Spitter?,
 	smasher: CreatureConfig.Smasher?,
 	stomper: CreatureConfig.Stomper?,
+	roller: CreatureConfig.Roller?,
+	rollFrom: Vector3, -- where the current roll started (flat)
+	rollDir: Vector3,
+	rollMax: number, -- studs: stops before a safe zone
+	rolled: { [Player]: boolean }, -- flattened by the current roll already
 	windupAt: number, -- when the current spit or club lift started (-inf = none)
 	nextSpit: number, -- no spit or smash before this time
 }
+
+-- How far the cat can roll from `from` along `dir` before she would roll into a base or the arena.
+local function freeRun(zones: { Roam.Zone }, from: Vector3, dir: Vector3, distance: number): number
+	local step = 2
+	local d = 0
+	while d + step <= distance do
+		if Roam.inZone(zones, from + dir * (d + step)) then
+			return d
+		end
+		d += step
+	end
+	return distance
+end
 
 local function sendHome(player: Player)
 	local character = player.Character
@@ -73,7 +93,7 @@ end
 
 -- Closest player in sight who is outside safe zones and not just eaten (or spat at, or bonked).
 local function findPrey(w: Walker, zones: { Roam.Zone }, now: number): Player?
-	local hunter = w.eater or w.spitter or w.smasher or w.stomper
+	local hunter = w.eater or w.spitter or w.smasher or w.stomper or w.roller
 	if not hunter then
 		return nil
 	end
@@ -144,6 +164,11 @@ function Wanderers.start()
 			spitter = creature.spitter,
 			smasher = creature.smasher,
 			stomper = creature.stomper,
+			roller = creature.roller,
+			rollFrom = start,
+			rollDir = Vector3.new(0, 0, -1),
+			rollMax = 0,
+			rolled = {},
 			windupAt = -math.huge,
 			nextSpit = 0,
 		})
@@ -172,12 +197,15 @@ function Wanderers.start()
 			local spitter = w.spitter
 			local smasher = w.smasher
 			local stomper = w.stomper
-			-- Spitters, smashers and stompers all chase a player, stop at a distance, wind up and strike.
-			local striker = spitter or smasher or stomper
+			local roller = w.roller
+			-- Spitters, smashers, stompers and rollers all chase a player, stop at a distance, wind up
+			-- and strike.
+			local striker = spitter or smasher or stomper or roller
 			local strikeRange = if spitter
 				then spitter.spitRange
 				elseif smasher then smasher.smashRange
 				elseif stomper then stomper.stompRange
+				elseif roller then roller.rollRange
 				else 0
 			if striker and now >= w.pausedUntil and now >= w.nextSpit then
 				if look and not w.prey then
@@ -212,6 +240,28 @@ function Wanderers.start()
 								folder
 							)
 						end)
+					elseif distance <= strikeRange and roller then
+						-- Puff up into a ball where she stands, then roll straight at where the player is
+						-- now. A player who steps aside is missed.
+						w.prey = nil
+						w.lastGulp[victim] = now
+						w.windupAt = now
+						w.pausedUntil = now + Roll.duration(roller) + 0.3
+						w.nextSpit = now + Roll.duration(roller) + roller.restSeconds
+						local toward = Roam.flat(preyRoot.Position - w.position)
+						if toward.Magnitude > 0.1 then
+							w.facing = toward.Unit
+						end
+						w.rollFrom = w.position
+						w.rollDir = w.facing
+						w.rollMax = freeRun(zones, w.position, w.facing, roller.rollDistance)
+						w.rolled = {}
+						-- Every client draws the ball itself from these, so it puffs up and rolls smoothly
+						-- (client/CatBall.luau); the server only decides who gets flattened.
+						w.root:SetAttribute("RollAt", Workspace:GetServerTimeNow())
+						w.root:SetAttribute("RollFrom", w.rollFrom)
+						w.root:SetAttribute("RollDir", w.rollDir)
+						w.root:SetAttribute("RollMax", w.rollMax)
 					elseif distance <= strikeRange and stomper then
 						-- Stop, face the player, crouch and jump, then land on the spot in front. The feet
 						-- land where they stood; a player who keeps running gets away.
@@ -299,6 +349,31 @@ function Wanderers.start()
 						w.pausedUntil = now + rng:NextNumber(PAUSE_MIN, PAUSE_MAX)
 						w.target = Roam.randomTarget(zones, rng, WANDER_RADIUS)
 					end
+				end
+			end
+			-- The cat's ball: puff up, roll, shrink back (Shared/Logic/Roll.luau). The cat moves along
+			-- with the ball; whoever is under it is flattened.
+			if roller then
+				local since = now - w.windupAt
+				if since >= 0 and since <= Roll.duration(roller) then
+					local grow, rolled, rolling = Roll.phase(since, roller)
+					rolled = math.min(rolled, w.rollMax)
+					w.position = w.rollFrom + w.rollDir * rolled
+					if rolling and rolled < w.rollMax then
+						local radius = Roll.size(grow, roller.ballSize) / 2
+						local bottom =
+							Vector3.new(w.position.X, Roam.groundY(w.position, folder), w.position.Z)
+						Squashing.rollOver(
+							bottom,
+							radius + 1,
+							w.rollDir,
+							roller.flatSeconds,
+							w.rolled,
+							folder
+						)
+					end
+				elseif w.root:GetAttribute("RollAt") ~= nil then
+					w.root:SetAttribute("RollAt", nil)
 				end
 			end
 			-- Heavy, lurching walk: lean side to side and bob; breathe slowly while standing.
