@@ -301,9 +301,15 @@ local function attach(model: Model)
 			poses = rig.poses
 		end
 		lastPosition = cf.Position
+		-- While the cat is a giant ball (server parts, Wanderers.luau) her own look is hidden.
+		local hidden = if root:GetAttribute("Rolling") then 1 else 0
 		for _, p in parts do
 			local pose = if p.bone then poses[p.bone] else nil
 			p.part.CFrame = if pose then cf * pose * p.offset else cf * p.offset
+			p.part.LocalTransparencyModifier = hidden
+		end
+		if tonguePart then
+			tonguePart.LocalTransparencyModifier = hidden
 		end
 		if tongue and tonguePart then
 			local out = Gait.tongue(os.clock(), tongueShift)

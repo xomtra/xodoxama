@@ -85,6 +85,28 @@ export type Stomper = {
 	flatSeconds: number,
 	cooldownSeconds: number, -- per player
 	restSeconds: number, -- between any two stomps
+	-- Plays when the feet land, deep and echoing like Hromotluk's boom (client/Bonk.luau): a giant
+	-- fart (MD 2026-12-19: "pes kdyz dupne, at se ozve obri prdnuti"). nil = silent.
+	stompSound: string?,
+}
+
+-- A "roller" (Kočka, the cat) sees a player outside the safe zones, puffs herself up into a giant
+-- ball and rolls straight at where they stand, flattening everyone in the way like a pancake
+-- (MD 2026-12-19: "ta kocka by se mohla nafouknout do obri koule, rozkulit se a prevalcovat postavu").
+-- The ball rolls in a straight line, so a player can step aside. It stops before a safe zone.
+-- Nothing is lost. Timing in Shared/Logic/Roll.luau.
+export type Roller = {
+	sightRange: number,
+	rollRange: number, -- puffs up when a player is this close (flat studs)
+	chaseSpeed: number,
+	inflateSeconds: number,
+	ballSize: number, -- diameter, studs (a player is about 5 tall)
+	rollSpeed: number, -- studs per second (players run at 16)
+	rollDistance: number,
+	deflateSeconds: number,
+	flatSeconds: number,
+	cooldownSeconds: number, -- per player
+	restSeconds: number, -- between any two rolls
 }
 
 -- A sound the creature makes now and then while it roams: the dog barks, the cat meows
@@ -119,6 +141,7 @@ export type Creature = {
 	spitter: Spitter?,
 	smasher: Smasher?,
 	stomper: Stomper?,
+	roller: Roller?,
 	voice: Voice?,
 	tongue: Tongue?,
 }
@@ -142,6 +165,9 @@ local Creatures: { Creature } = {
 			flatSeconds = 3,
 			cooldownSeconds = 10,
 			restSeconds = 3,
+			-- "explosive fart - comedic" (Creator Store asset 103966646816159, public sound effect).
+			-- Pro Sound Effects has no plain fart. Picked by its name, not heard yet.
+			stompSound = "rbxassetid://103966646816159",
 		},
 		voice = {
 			-- "Coyotes Gruff Barking 13 (SFX)" by Pro Sound Effects, licensed for use on Roblox (Creator
@@ -166,6 +192,19 @@ local Creatures: { Creature } = {
 		walkSpeed = 5,
 		sway = 0.04,
 		labelColor = Color3.fromRGB(255, 160, 220),
+		roller = {
+			sightRange = 45,
+			rollRange = 24,
+			chaseSpeed = 8, -- players run at 16, so you can always get away
+			inflateSeconds = 0.8,
+			ballSize = 11,
+			rollSpeed = 20,
+			rollDistance = 40,
+			deflateSeconds = 0.6,
+			flatSeconds = 3,
+			cooldownSeconds = 12,
+			restSeconds = 4,
+		},
 		voice = {
 			-- "cat-meow short" (Creator Store asset 134699420140804, public sound effect). Pro Sound
 			-- Effects has no cat meow on Roblox. Picked by its name, not heard yet.
