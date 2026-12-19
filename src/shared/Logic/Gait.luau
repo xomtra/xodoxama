@@ -41,6 +41,30 @@ function Gait.pose(phase: number, walk: number, t: number): Pose
 	return pose
 end
 
+Gait.WING_BEAT = 0.55
+Gait.MANE_RIPPLE = 0.18
+Gait.LEG_DANGLE = 0.22
+
+-- Flight of a flyer (Můra, MD 2026-12-19: "aby se za letu hýbal"): the strands spread to the sides
+-- beat slowly like wings (flail + = up), the mane over the back ripples a moment later and the
+-- dangling legs sway. t: seconds; effort: 0 hovering .. 1 cruising, a bit more when swooping
+-- (beats faster and wider).
+function Gait.fly(t: number, effort: number): Pose
+	local beat = t * (3 + 2 * effort)
+	local pose: Pose = {}
+	for _, side in SIDES do
+		local lag = if side.sign > 0 then 0 else 1.1
+		pose["wing" .. side.name] = {
+			swing = 0.1 * math.sin(beat - 0.6),
+			flail = Gait.WING_BEAT * (0.6 + 0.4 * effort) * math.sin(beat),
+		}
+		pose["mane" .. side.name] = { swing = Gait.MANE_RIPPLE * math.sin(beat - 1.2 + lag * 0.3), flail = 0 }
+		pose["upperLeg" .. side.name] = { swing = Gait.LEG_DANGLE * math.sin(t * 1.6 + lag), flail = 0 }
+		pose["lowerLeg" .. side.name] = { swing = -0.15 - 0.12 * math.sin(t * 1.6 + 0.8 + lag), flail = 0 }
+	end
+	return pose
+end
+
 -- How much walking to show for a ground speed, given the creature's normal walk speed.
 function Gait.walkAmount(speed: number, walkSpeed: number): number
 	if walkSpeed <= 0 then

@@ -6,6 +6,7 @@ local Meshes: { [string]: MeshTypes.MeshData } = {
 	StinozroutMesh = require(script.Parent.StinozroutMesh),
 	HromotlukMesh = require(script.Parent.HromotlukMesh),
 	HejkalMesh = require(script.Parent.HejkalMesh),
+	MuraMesh = require(script.Parent.MuraMesh),
 }
 
 return Meshes

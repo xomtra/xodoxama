@@ -17,6 +17,8 @@ local MonsterModels = require(Shared.Visuals.MonsterModels)
 local UiKit = require(script.Parent.UiKit)
 local Creatures = require(script.Parent.Creatures)
 task.spawn(Creatures.start) -- first, so nothing below can hold it up
+local Carried = require(script.Parent.Carried)
+task.spawn(Carried.start)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
