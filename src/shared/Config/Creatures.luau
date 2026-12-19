@@ -132,7 +132,8 @@ local Creatures: { Creature } = {
 			carryDistance = 70,
 			clawOffset = Vector3.new(-0.5, -5.8, -3.1),
 			cooldownSeconds = 25,
-			gruntSound = nil,
+			-- "Pig Grunts 2 (SFX)" by Pro Sound Effects, licensed for use on Roblox (asset 9117344730).
+			gruntSound = "rbxassetid://9117344730",
 		},
 	},
 }

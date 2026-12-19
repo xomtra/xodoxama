@@ -5,8 +5,8 @@
   Nothing is lost; a running player (16) outruns her swoop (13). 25 s cooldown per player.
 - In flight her side strands beat like slow wings, the mane over her back ripples and her legs sway
   (`Gait.fly`, same skeleton system as the walking creatures; new bones `wing`, `mane`).
-- She can grunt now and then and when she grabs someone (`gruntSound` in Config/Creatures); no sound
-  is set yet.
+- She grunts now and then, when she grabs someone and often while carrying them ("Pig Grunts 2 (SFX)", Pro Sound Effects,
+  licensed on Roblox, asset 9117344730).
 
 ### Notes for release
 - Being grabbed and carried is a mild scare: stylised, no damage. Mention it in the Content Ratings
