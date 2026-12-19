@@ -2,6 +2,7 @@
 -- Client side of the roaming creatures: builds each creature's smooth mesh locally from the
 -- generated data (Shared.Visuals.Creatures) with an EditableMesh and keeps it glued to the
 -- server-moved invisible root. Meshes made at runtime don't replicate, so every client builds its own.
+-- Arms and legs swing as the creature walks (client/CreatureRig.luau).
 -- Needs "Allow Mesh / Image APIs" on in Game Settings > Security; without it (or on a device
 -- out of mesh memory) a simple dark blob with the glowing parts is shown instead.
 local AssetService = game:GetService("AssetService")
@@ -13,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreatureConfig = require(Shared.Config.Creatures)
+local CreatureRig = require(script.Parent.CreatureRig)
 local MeshTypes = require(Shared.Visuals.Creatures.MeshTypes)
 local Meshes = require(Shared.Visuals.Creatures.Meshes)
 
@@ -76,7 +78,7 @@ end
 -- Why the last mesh fell back to a blob; shown under the blob while we test (prototype only).
 local lastFailure = ""
 
-local function buildMesh(data: MeshTypes.MeshData): MeshPart?
+local function buildMesh(data: MeshTypes.MeshData): (MeshPart?, CreatureRig.Rig?)
 	-- Throws (not just returns nil) when "Allow Mesh / Image APIs" is off, so guard it too.
 	local created, editable = pcall(function()
 		return AssetService:CreateEditableMesh()
@@ -84,15 +86,19 @@ local function buildMesh(data: MeshTypes.MeshData): MeshPart?
 	if not created or not editable then
 		lastFailure = if created then "no mesh memory left" else tostring(editable)
 		warn("Creature mesh unavailable, showing a simple shape:", lastFailure)
-		return nil
+		return nil, nil
 	end
+	local rig: CreatureRig.Rig? = nil
 	local ok, result = pcall(function(): MeshPart
 		local v = numbers(data.verts)
 		local colorIndex = numbers(data.colors)
 		local t = numbers(data.tris)
 		local ids: { number } = {}
+		local base: { Vector3 } = {}
 		for i = 1, #v, 3 do
-			table.insert(ids, editable:AddVertex(Vector3.new(v[i], v[i + 1], v[i + 2]) / 100))
+			local p = Vector3.new(v[i], v[i + 1], v[i + 2]) / 100
+			table.insert(ids, editable:AddVertex(p))
+			table.insert(base, p)
 		end
 		local colorIds: { [number]: number } = {}
 		for i, color in data.palette do
@@ -110,17 +116,19 @@ local function buildMesh(data: MeshTypes.MeshData): MeshPart?
 				})
 			end)
 		end
+		local prepared = CreatureRig.prepare(data, editable, ids, base)
 		local part = AssetService:CreateMeshPartAsync(Content.fromObject(editable))
 		part.Size = data.size
+		rig = CreatureRig.attach(prepared, part)
 		return part
 	end)
 	if not ok then
 		lastFailure = tostring(result)
 		warn("Creature mesh failed, showing a simple shape instead:", lastFailure)
 		editable:Destroy()
-		return nil
+		return nil, nil
 	end
-	return result
+	return result, rig
 end
 
 local function blob(data: MeshTypes.MeshData): BasePart
@@ -169,11 +177,12 @@ local function attach(model: Model)
 	if not data then
 		return
 	end
+	local walkSpeed = creature.walkSpeed
 	status[creature.id] = "building"
 	showStatus()
-	local mesh = buildMesh(data)
+	local mesh, rig = buildMesh(data)
 	local body: BasePart = mesh or blob(data)
-	status[creature.id] = if mesh then "ok" else lastFailure
+	status[creature.id] = if mesh then `ok, limbs: {if rig then rig.mode else "still"}` else lastFailure
 	showStatus()
 	if not mesh then
 		local gui = Instance.new("BillboardGui")
@@ -195,12 +204,14 @@ local function attach(model: Model)
 	body.Color = if body:IsA("MeshPart") then Color3.new(1, 1, 1) else body.Color
 	body.Material = Enum.Material.SmoothPlastic
 	settle(body)
-	local parts: { { part: BasePart, offset: CFrame } } = { { part = body, offset = CFrame.identity } }
+	-- bone: 1-based index into data.bones whose pose the part follows (nil = the whole body).
+	local parts: { { part: BasePart, offset: CFrame, bone: number? } } =
+		{ { part = body, offset = CFrame.identity } }
 	for _, glow in data.glows do
 		local g = glowPart(glow)
 		settle(g)
 		g.CastShadow = false
-		table.insert(parts, { part = g, offset = CFrame.new(glow.offset) })
+		table.insert(parts, { part = g, offset = CFrame.new(glow.offset), bone = (glow.bone or 0) + 1 })
 		local light = Instance.new("PointLight")
 		light.Color = glow.color
 		light.Range = 6
@@ -234,8 +245,9 @@ local function attach(model: Model)
 	end
 	folder.Parent = model
 
+	local lastPosition = root.Position
 	local connection: RBXScriptConnection? = nil
-	connection = RunService.RenderStepped:Connect(function()
+	connection = RunService.RenderStepped:Connect(function(dt: number)
 		if not root.Parent or not folder.Parent then
 			if connection then
 				connection:Disconnect()
@@ -245,8 +257,18 @@ local function attach(model: Model)
 			return
 		end
 		local cf = root.CFrame
+		local poses: { CFrame } = {}
+		if rig then
+			local flat = (cf.Position - lastPosition) * Vector3.new(1, 0, 1)
+			local camera = Workspace.CurrentCamera
+			local away = if camera then (camera.CFrame.Position - cf.Position).Magnitude else 0
+			rig.step(dt, flat.Magnitude, walkSpeed, away)
+			poses = rig.poses
+		end
+		lastPosition = cf.Position
 		for _, p in parts do
-			p.part.CFrame = cf * p.offset
+			local pose = if p.bone then poses[p.bone] else nil
+			p.part.CFrame = if pose then cf * pose * p.offset else cf * p.offset
 		end
 	end)
 end
