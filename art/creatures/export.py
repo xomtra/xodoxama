@@ -1,6 +1,7 @@
 # usage: python export.py build_script.py out.json  (run with Blender's bpy)
 # Builds the creature with the build script (up to its floor/lights), then dumps a game-ready mesh:
-# triangles, per-vertex colours (procedural skins get noise between two colours) and glowing parts.
+# triangles, per-vertex colours (procedural skins get noise between two colours), glowing parts and a
+# simple skeleton for swinging arms and legs (bones + per-vertex skin weights, see skeleton() below).
 import sys, json, math, random, bpy, mathutils
 import bmesh
 src, out = sys.argv[1], sys.argv[2]
@@ -9,7 +10,8 @@ for marker in ("# floor", "bpy.ops.mesh.primitive_plane_add(size=20"):
     if marker in s:
         s = s[: s.index(marker)]
         break
-exec(compile(s, src, "exec"), {"__name__": "build"})
+ns = {"__name__": "build"}
+exec(compile(s, src, "exec"), ns)
 scene = bpy.context.scene
 PROC = {  # procedural materials -> (dark, light, noise stretch) in sRGB 0..1
     "skin": ((0.16, 0.17, 0.16), (0.33, 0.35, 0.29), (6, 6, 6)),
@@ -22,7 +24,72 @@ def srgb(c):
 def base_color(m):
     b = m.node_tree.nodes.get("Principled BSDF")
     return srgb(b.inputs["Base Color"].default_value), b.inputs["Emission Strength"].default_value
-V, C, T, glows = [], [], [], []
+
+
+# ---- skeleton ----
+# The build scripts shape each body with a Skin modifier over a graph of named joints
+# (sh/el/wr = shoulder/elbow/wrist, hip/kn = hip/knee, suffix L/R). Every graph edge belongs to one bone:
+# an edge leaving a shoulder is the upper arm, one leaving an elbow the forearm (hand and fingers come
+# along), hip = thigh, knee = shin (foot and toes come along); the rest is the body.
+def skeleton():
+    raw = ns.get("names") or {k: v[0] for k, v in ns["verts"].items()}
+    joints = {i: n for n, i in raw.items()}
+    order, edges = ns["order"], ns["edges"]
+    kinds = (("sh", "upperArm"), ("el", "lowerArm"), ("hip", "upperLeg"), ("kn", "lowerLeg"))
+    bones = [{"name": "body", "pivot": list(order[raw["pelvis"]][0])}]
+    def bone_of(joint):
+        n = joints[joint]
+        for prefix, kind in kinds:
+            if n.startswith(prefix) and n[-1] in "LR" and n[len(prefix):-1] == "":
+                name = kind + n[-1]
+                for i, b in enumerate(bones):
+                    if b["name"] == name:
+                        return i
+                bones.append({"name": name, "pivot": list(order[joint][0])})
+                return len(bones) - 1
+        return None
+    adj = {}
+    for a, b in edges:
+        adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+    segs, seen, stack = [], {raw["pelvis"]}, [(raw["pelvis"], 0)]
+    while stack:  # walk out from the pelvis; a bone starts at its joint and carries on downstream
+        a, owner = stack.pop()
+        own = bone_of(a)
+        owner = own if own is not None else owner
+        for b in adj.get(a, []):
+            if b not in seen:
+                seen.add(b)
+                segs.append((order[a][0], order[b][0], max(order[a][1]), max(order[b][1]), owner))
+                stack.append((b, owner))
+    return bones, segs
+BONES, SEGS = skeleton()
+SEG_A = [mathutils.Vector(s[0]) for s in SEGS]
+SEG_B = [mathutils.Vector(s[1]) for s in SEGS]
+def bone_scores(p):
+    """Distance to each bone's nearest segment, in units of the local skin radius."""
+    best = {}
+    for i, (a, b) in enumerate(zip(SEG_A, SEG_B)):
+        ab = b - a
+        t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+        r = SEGS[i][2] + (SEGS[i][3] - SEGS[i][2]) * t
+        d = (p - (a + ab * t)).length / max(r, 0.02)
+        o = SEGS[i][4]
+        if o not in best or d < best[o]:
+            best[o] = d
+    return best
+def skin_weights(p):
+    """Two bones and the first one's weight: smooth blend near joints, one bone elsewhere."""
+    sc = sorted(bone_scores(p).items(), key=lambda kv: kv[1])
+    if len(sc) == 1:
+        return (sc[0][0], sc[0][0], 1.0)
+    (b1, d1), (b2, d2) = sc[0], sc[1]
+    w2 = math.exp(-(d2 - d1) * 5.0)  # equal distance -> half and half
+    return (b1, b2, 1.0 / (1.0 + w2))
+def nearest_bone(p):
+    sc = bone_scores(p)
+    return min(sc, key=sc.get)
+
+V, C, T, S, glows = [], [], [], [], []
 random.seed(11)
 dg = bpy.context.evaluated_depsgraph_get()
 for o in [o for o in scene.objects if o.type == "MESH"]:
@@ -31,7 +98,8 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
     if m and name not in PROC:
         col, emit = base_color(m)
         if emit > 0.5:
-            glows.append({"center": list(o.matrix_world.translation), "size": list(o.dimensions), "color": col})
+            c0 = o.matrix_world.translation
+            glows.append({"center": list(c0), "size": list(o.dimensions), "color": col, "bone": nearest_bone(c0)})
             continue
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     me.transform(o.matrix_world)
@@ -44,9 +112,16 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
         me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces)
     base = len(V)
+    body_part = o.name in ("Creature", "Brute", "Hejkal")
+    if not body_part:  # a stuck-on part (spike, cuff, beard strand) moves whole with the bone most of it is on
+        votes = {}
+        for vv in bm.verts:
+            k = nearest_bone(vv.co.copy()); votes[k] = votes.get(k, 0) + 1
+        rigid = max(votes, key=votes.get)
     for vv in bm.verts:
         p = vv.co
         V.append((p.x, p.y, p.z))
+        S.append(skin_weights(p.copy()) if body_part else (rigid, rigid, 1.0))
         if name in PROC:
             dark, light, st = PROC[name]
             q = mathutils.Vector((p.x * st[0], p.y * st[1], p.z * st[2]))
@@ -61,5 +136,5 @@ for o in [o for o in scene.objects if o.type == "MESH"]:
     for f in bm.faces:
         T.append(tuple(base + v.index for v in f.verts))
     bm.free()
-print("V", len(V), "T", len(T), "glows", len(glows))
-json.dump({"v": V, "c": C, "t": T, "glows": glows}, open(out, "w"))
+print("V", len(V), "T", len(T), "glows", len(glows), "bones", [b["name"] for b in BONES])
+json.dump({"v": V, "c": C, "t": T, "s": S, "bones": BONES, "glows": glows}, open(out, "w"))

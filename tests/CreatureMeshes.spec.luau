@@ -39,6 +39,29 @@ T.describe("Creature meshes", function()
 			end
 			T.expect(ok).toBe(true)
 		end)
+		local skin = field(text, "skin")
+		local _, boneCount = string.gsub(string.match(text, "bones = {(.-)\n\t}") :: string, "pivot =", "")
+		T.it(`{name} has arm and leg bones`, function()
+			for _, bone in { "body", "upperArmL", "lowerArmL", "upperArmR", "lowerArmR" } do
+				T.expect(string.find(text, `name = "{bone}"`, 1, true) ~= nil).toBe(true)
+			end
+			for _, bone in { "upperLegL", "lowerLegL", "upperLegR", "lowerLegR" } do
+				T.expect(string.find(text, `name = "{bone}"`, 1, true) ~= nil).toBe(true)
+			end
+		end)
+		T.it(`{name} skins every vertex to existing bones`, function()
+			T.expect(#skin).toBe(vertexCount * 3)
+			local ok = true
+			for i = 1, #skin, 3 do
+				ok = ok
+					and skin[i] >= 0
+					and skin[i] < boneCount
+					and skin[i + 1] >= 0
+					and skin[i + 1] < boneCount
+				ok = ok and skin[i + 2] >= 50 and skin[i + 2] <= 100
+			end
+			T.expect(ok).toBe(true)
+		end)
 		T.it(`{name} triangles point at existing vertices`, function()
 			local ok = true
 			for _, i in tris do
