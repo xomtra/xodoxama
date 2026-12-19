@@ -103,9 +103,13 @@ local function onCarry(model: Model, victim: Player, hold: boolean)
 			letGo()
 			return
 		end
-		-- Hang upright under the claws, facing where the flyer flies.
-		local claws = creatureRoot.CFrame * carrier.clawOffset
-		local look = creatureRoot.CFrame.LookVector * Vector3.new(1, 0, 1)
+		-- Hang upright under the claws, facing where the flyer flies. Follow the smoothed body this
+		-- client draws (client/Creatures.luau), not the jumpier server root.
+		local localLook = model:FindFirstChild("LocalLook")
+		local body = localLook and localLook:FindFirstChild("Body")
+		local frame = if body and body:IsA("BasePart") then body.CFrame else creatureRoot.CFrame
+		local claws = frame * carrier.clawOffset
+		local look = frame.LookVector * Vector3.new(1, 0, 1)
 		local at = claws - Vector3.new(0, HOLD_BELOW_CLAWS, 0)
 		root.CFrame = if look.Magnitude > 0.01 then CFrame.lookAt(at, at + look) else CFrame.new(at)
 	end)
