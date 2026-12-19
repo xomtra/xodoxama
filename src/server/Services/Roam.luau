@@ -53,9 +53,13 @@ function Roam.randomTarget(zones: { Zone }, rng: Random, radius: number): Vector
 	return Vector3.new(0, 0, 70)
 end
 
--- Root part of a living player character, or nil.
+-- Root part of a living player character, or nil. A player stuck in the ground after Hromotluk's
+-- club (Smashing.luau) counts as nil too, so no creature grabs, eats or bonks them meanwhile.
 function Roam.rootOf(player: Player): BasePart?
 	local character = player.Character
+	if character and character:GetAttribute("Pegged") then
+		return nil
+	end
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then

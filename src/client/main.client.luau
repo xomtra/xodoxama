@@ -21,6 +21,8 @@ local Carried = require(script.Parent.Carried)
 task.spawn(Carried.start)
 local Splat = require(script.Parent.Splat)
 task.spawn(Splat.start)
+local Bonk = require(script.Parent.Bonk)
+task.spawn(Bonk.start)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
