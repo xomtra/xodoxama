@@ -48,9 +48,10 @@ T.describe("Gait", function()
 		T.expect(phase >= 0 and phase < 2 * math.pi).toBe(true)
 	end)
 	T.it("in flight both wings beat up and down together and never stop", function()
-		local up, down = false, false
+		local up, down, beat = false, false, 0
 		for t = 0, 3, 0.05 do
-			local pose = Gait.fly(t, 0)
+			beat = Gait.flyBeat(beat, 0.05, 0)
+			local pose = Gait.fly(beat, t, 0)
 			T.expect(pose.wingL.flail).toBeNear(pose.wingR.flail, 1e-9)
 			up = up or pose.wingL.flail > 0.2
 			down = down or pose.wingL.flail < -0.2
@@ -59,10 +60,17 @@ T.describe("Gait", function()
 	end)
 	T.it("in flight the wings stay within a sane range, also when swooping", function()
 		for t = 0, 5, 0.1 do
-			local pose = Gait.fly(t, 1.3)
+			local pose = Gait.fly(t * 5, t, 1.3)
 			for _, joint in pose do
 				T.expect(math.abs(joint.swing) < 0.6 and math.abs(joint.flail) < 0.7).toBe(true)
 			end
 		end
+	end)
+	T.it("in flight a change of speed doesn't make the wings jump", function()
+		-- Long after the start, the effort changes between two frames: the beat moves on only a little.
+		local beat = Gait.flyBeat(0, 500, 0.2)
+		local nextBeat = Gait.flyBeat(beat, 1 / 60, 1)
+		local step = (nextBeat - beat) % (2 * math.pi)
+		T.expect(step > 0 and step < 0.1).toBe(true)
 	end)
 end)

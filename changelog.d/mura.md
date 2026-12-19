@@ -11,3 +11,8 @@
 ### Notes for release
 - Being grabbed and carried is a mild scare: stylised, no damage. Mention it in the Content Ratings
   Questionnaire before the first public release.
+
+### Fixed
+- Můra no longer shakes in flight. Her wings used the elapsed time multiplied by a speed-dependent
+  rate, so every small change of speed made them jump; the beat is now summed up frame by frame.
+  Close above a player she also stopped turning back and forth (she now slides over them).

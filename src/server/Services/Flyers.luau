@@ -28,6 +28,7 @@ local MAX_CARRY_SECONDS = 15
 local HOLD_BELOW_CLAWS = 3 -- the held player's root hangs this far under the claws
 local STAND_HEIGHT = 3 -- a standing player's root is about this high above the ground
 local SWOOP_FROM = 25 -- studs away the dive starts
+local CLOSE_IN = 8 -- studs: this close she stops turning and slides over the player
 
 -- Server -> client only: (creature model, player, holding: boolean). true = the claws closed on the
 -- player, false = set down. The held player's client moves their character; everybody hears a grunt.
@@ -210,7 +211,16 @@ function Flyers.start()
 						wantedY = grabY + (wantedY - grabY) * t
 						climb = SWOOP_DIVE_SPEED
 						local aim = preyRoot.Position - (claws - f.position) * Vector3.new(1, 0, 1)
-						f.position, f.facing = Roam.step(f.position, f.facing, aim, c.swoopSpeed, dt)
+						local toAim = Roam.flat(aim - f.position)
+						if toAim.Magnitude < CLOSE_IN then
+							-- Close: slide over the player without turning. Turning swings the claws
+							-- round, which moved the aim again and made her shake back and forth.
+							if toAim.Magnitude > 0.01 then
+								f.position += toAim.Unit * math.min(c.swoopSpeed * dt, toAim.Magnitude)
+							end
+						else
+							f.position, f.facing = Roam.step(f.position, f.facing, aim, c.swoopSpeed, dt)
+						end
 						local clawsY = claws.Y
 						if
 							distance <= c.grabRange
