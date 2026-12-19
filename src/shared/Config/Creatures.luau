@@ -30,6 +30,27 @@ export type Carrier = {
 	gruntSound: string?, -- grunts now and then and when it grabs; nil = silent
 }
 
+-- A "spitter" walks toward a player outside the safe zones, rears back and lobs a giant glob of
+-- goo at the spot where they stood (MD 2026-12-19: "aby stínožrout plival na moji postavu obří
+-- plivance"). Whoever is splashed is slimed and slowed for a moment. Nothing is lost, and a moving
+-- player can step aside, because the glob flies where they were, not where they are going.
+export type Spitter = {
+	mouthOffset: Vector3, -- from the mesh centre, studs
+	sightRange: number,
+	spitRange: number, -- stops and spits from this far
+	chaseSpeed: number,
+	windupSeconds: number, -- rears back this long before the glob flies
+	globSize: number, -- diameter, studs (a player is about 5 tall)
+	globSpeed: number, -- studs per second along the ground
+	arcHeight: number, -- studs above the straight line at the top of the lob
+	splashRadius: number,
+	slowSeconds: number,
+	slowWalkSpeed: number, -- players normally run at 16
+	cooldownSeconds: number, -- per player
+	restSeconds: number, -- between any two spits
+	splatSound: string?, -- nil = silent until we have a checked sound id
+}
+
 export type Creature = {
 	id: string,
 	name: string,
@@ -40,6 +61,7 @@ export type Creature = {
 	eater: Eater?,
 	gait: string?, -- "walk" (default) or "fly": how the limbs move (Shared/Logic/Gait.luau)
 	carrier: Carrier?,
+	spitter: Spitter?,
 }
 
 local Creatures: { Creature } = {
@@ -50,6 +72,22 @@ local Creatures: { Creature } = {
 		walkSpeed = 5,
 		sway = 0.06,
 		labelColor = Color3.fromRGB(255, 170, 60),
+		spitter = {
+			mouthOffset = Vector3.new(0.15, 2.2, -3.3), -- tip of the snout
+			sightRange = 45,
+			spitRange = 28,
+			chaseSpeed = 7, -- players run at 16, so you can always get away
+			windupSeconds = 0.8,
+			globSize = 6,
+			globSpeed = 30,
+			arcHeight = 9,
+			splashRadius = 7,
+			slowSeconds = 3,
+			slowWalkSpeed = 7,
+			cooldownSeconds = 8,
+			restSeconds = 3,
+			splatSound = nil,
+		},
 	},
 	{
 		id = "hromotluk",

@@ -19,6 +19,8 @@ local Creatures = require(script.Parent.Creatures)
 task.spawn(Creatures.start) -- first, so nothing below can hold it up
 local Carried = require(script.Parent.Carried)
 task.spawn(Carried.start)
+local Splat = require(script.Parent.Splat)
+task.spawn(Splat.start)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
